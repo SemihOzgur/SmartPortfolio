@@ -28,7 +28,8 @@ static void on_nav_selected(GtkListBox *box, GtkListBoxRow *row, gpointer ud) {
 GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
     GtkWidget *win = gtk_application_window_new(app);
     gtk_window_set_title(GTK_WINDOW(win), "SmartPortfolio — Finansal Algoritma Laboratuvari (C17 + GTK4)");
-    gtk_window_set_default_size(GTK_WINDOW(win), 1380, 860);
+    gtk_window_set_default_size(GTK_WINDOW(win), 1180, 760);
+    gtk_window_set_resizable(GTK_WINDOW(win), TRUE);
     state->window = GTK_WINDOW(win);
 
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
@@ -37,7 +38,7 @@ GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
 
     /* Left Navigation Sidebar */
     GtkWidget *sidebar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
-    gtk_widget_set_size_request(sidebar, 235, -1);
+    gtk_widget_set_size_request(sidebar, 198, -1);
     gtk_widget_add_css_class(sidebar, "sp-sidebar");
 
     GtkWidget *brand = gtk_label_new("SMARTPORTFOLIO");
@@ -45,7 +46,7 @@ GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
     gtk_widget_add_css_class(brand, "sp-brand-title");
     gtk_box_append(GTK_BOX(sidebar), brand);
 
-    GtkWidget *bsub = gtk_label_new("C17 Algorithm Laboratory");
+    GtkWidget *bsub = gtk_label_new("C17 Algorithm Lab");
     gtk_label_set_xalign(GTK_LABEL(bsub), 0.0f);
     gtk_widget_add_css_class(bsub, "sp-brand-subtitle");
     gtk_box_append(GTK_BOX(sidebar), bsub);
@@ -58,12 +59,12 @@ GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
     for (int i = 0; i < 7; ++i) {
         GtkWidget *lbl = gtk_label_new(kNavLabels[i]);
         gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+        gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
         gtk_list_box_append(GTK_LIST_BOX(nav), lbl);
     }
     g_signal_connect(nav, "row-selected", G_CALLBACK(on_nav_selected), state);
     gtk_box_append(GTK_BOX(sidebar), nav);
 
-    /* Footer note */
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_vexpand(spacer, TRUE);
     gtk_box_append(GTK_BOX(sidebar), spacer);
@@ -75,8 +76,9 @@ GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
 
     gtk_box_append(GTK_BOX(root), sidebar);
 
-    /* Right Main Content Stack */
+    /* Right Main Content Stack (non-homogeneous width so each page fits cleanly) */
     GtkWidget *stack = gtk_stack_new();
+    gtk_stack_set_hhomogeneous(GTK_STACK(stack), FALSE);
     gtk_stack_set_transition_type(GTK_STACK(stack), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
     gtk_stack_set_transition_duration(GTK_STACK(stack), 140);
     gtk_widget_set_hexpand(stack, TRUE);

@@ -1,6 +1,7 @@
 #include "ui/views.h"
 #include "data/csv_reader.h"
 #include "data/generator.h"
+#include "ui/responsive.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -10,7 +11,8 @@ typedef struct {
     GtkWidget *spin_seed;
     GtkWidget *spin_days;
     GtkWidget *lbl_status;
-    GtkWidget *lbl_preview;
+    GtkWidget *lbl_count_info;
+    GtkWidget *grid_preview;
 } DataCtx;
 
 static void on_generate_synthetic(GtkButton *b, gpointer ud) {
@@ -142,25 +144,18 @@ GtkWidget *sp_data_view_create(AppState *state) {
     ctx->state = state;
     state->data_ctx = ctx;
 
-    GtkWidget *scroll = gtk_scrolled_window_new();
-    GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
-    gtk_widget_add_css_class(page, "sp-page");
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), page);
+    GtkWidget *page = NULL;
+    GtkWidget *scroll = sp_ui_page_scroll_new(&page);
 
-    GtkWidget *title = gtk_label_new("Veri Yonetimi — Sentetik Uretici & CSV Ice Aktarim");
-    gtk_label_set_xalign(GTK_LABEL(title), 0.0f);
-    gtk_widget_add_css_class(title, "sp-page-title");
-    gtk_box_append(GTK_BOX(page), title);
-
-    GtkWidget *sub = gtk_label_new(
-        "Tekrarlanabilir seed tabanli sentetik finansal veri uretin veya dogrulamali CSV dosyalari yukleyin.");
-    gtk_label_set_xalign(GTK_LABEL(sub), 0.0f);
-    gtk_widget_add_css_class(sub, "sp-page-subtitle");
-    gtk_box_append(GTK_BOX(page), sub);
+    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new("Veri Yonetimi — Sentetik Uretici & CSV Ice Aktarim", "sp-page-title"));
+    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new(
+        "Tekrarlanabilir seed tabanli sentetik finansal veri uretin veya dogrulamali CSV dosyalari yukleyin.",
+        "sp-page-subtitle"));
 
     /* Synthetic Generator Card */
-    GtkWidget *gen_card = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    GtkWidget *gen_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(gen_card, "sp-card");
+    GtkWidget *gen_flow = sp_ui_flow_new(1, 4, 10, FALSE);
 
     const char *counts[] = { "20", "100", "1.000", "5.000", "10.000", "25.000", "50.000", NULL };
     ctx->combo_count = gtk_drop_down_new_from_strings(counts);
@@ -176,18 +171,26 @@ GtkWidget *sp_data_view_create(AppState *state) {
     gtk_widget_add_css_class(b_gen, "sp-btn-primary");
     g_signal_connect(b_gen, "clicked", G_CALLBACK(on_generate_synthetic), ctx);
 
-    gtk_box_append(GTK_BOX(gen_card), gtk_label_new("Varlik Sayisi:"));
-    gtk_box_append(GTK_BOX(gen_card), ctx->combo_count);
-    gtk_box_append(GTK_BOX(gen_card), gtk_label_new("Seed:"));
-    gtk_box_append(GTK_BOX(gen_card), ctx->spin_seed);
-    gtk_box_append(GTK_BOX(gen_card), gtk_label_new("Fiyat Gun Sayisi:"));
-    gtk_box_append(GTK_BOX(gen_card), ctx->spin_days);
-    gtk_box_append(GTK_BOX(gen_card), b_gen);
+    GtkWidget *g1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_append(GTK_BOX(g1), gtk_label_new("Varlik:")); gtk_box_append(GTK_BOX(g1), ctx->combo_count);
+    sp_ui_flow_append(gen_flow, g1);
+
+    GtkWidget *g2 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_append(GTK_BOX(g2), gtk_label_new("Seed:")); gtk_box_append(GTK_BOX(g2), ctx->spin_seed);
+    sp_ui_flow_append(gen_flow, g2);
+
+    GtkWidget *g3 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_append(GTK_BOX(g3), gtk_label_new("Gun:")); gtk_box_append(GTK_BOX(g3), ctx->spin_days);
+    sp_ui_flow_append(gen_flow, g3);
+
+    sp_ui_flow_append(gen_flow, b_gen);
+    gtk_box_append(GTK_BOX(gen_card), gen_flow);
     gtk_box_append(GTK_BOX(page), gen_card);
 
     /* CSV Import Card */
-    GtkWidget *csv_card = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    GtkWidget *csv_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(csv_card, "sp-card");
+    GtkWidget *csv_flow = sp_ui_flow_new(1, 3, 10, FALSE);
 
     GtkWidget *b_samp = gtk_button_new_with_label("Ornek BIST/Kripto CSV Yukle");
     GtkWidget *b_ia   = gtk_button_new_with_label("Varlik CSV Ice Aktar...");
@@ -198,30 +201,24 @@ GtkWidget *sp_data_view_create(AppState *state) {
     g_signal_connect(b_samp, "clicked", G_CALLBACK(on_load_sample_csv), ctx);
     g_signal_connect(b_ia, "clicked", G_CALLBACK(on_import_assets_csv), ctx);
     g_signal_connect(b_ip, "clicked", G_CALLBACK(on_import_prices_csv), ctx);
-
-    gtk_box_append(GTK_BOX(csv_card), b_samp);
-    gtk_box_append(GTK_BOX(csv_card), b_ia);
-    gtk_box_append(GTK_BOX(csv_card), b_ip);
+    sp_ui_flow_append(csv_flow, b_samp);
+    sp_ui_flow_append(csv_flow, b_ia);
+    sp_ui_flow_append(csv_flow, b_ip);
+    gtk_box_append(GTK_BOX(csv_card), csv_flow);
     gtk_box_append(GTK_BOX(page), csv_card);
 
-    ctx->lbl_status = gtk_label_new("Desteklenen CSV alanlari: symbol, price, expected_return, risk, volume, date");
-    gtk_label_set_xalign(GTK_LABEL(ctx->lbl_status), 0.0f);
-    gtk_widget_add_css_class(ctx->lbl_status, "sp-muted");
+    ctx->lbl_status = sp_ui_wrap_label_new(
+        "Desteklenen CSV alanlari: symbol, price, expected_return, risk, volume, date", "sp-muted");
     gtk_box_append(GTK_BOX(page), ctx->lbl_status);
 
-    /* Preview Table Card */
-    GtkWidget *prev_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    /* Responsive Preview Table Card */
+    GtkWidget *prev_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(prev_card, "sp-card");
-    GtkWidget *pt = gtk_label_new("Aktif Veri Seti Onizleme (Ilk 25 Varlik)");
-    gtk_label_set_xalign(GTK_LABEL(pt), 0.0f);
-    gtk_widget_add_css_class(pt, "sp-section-title");
-    gtk_box_append(GTK_BOX(prev_card), pt);
-
-    ctx->lbl_preview = gtk_label_new("");
-    gtk_label_set_xalign(GTK_LABEL(ctx->lbl_preview), 0.0f);
-    gtk_label_set_selectable(GTK_LABEL(ctx->lbl_preview), TRUE);
-    gtk_widget_add_css_class(ctx->lbl_preview, "sp-mono");
-    gtk_box_append(GTK_BOX(prev_card), ctx->lbl_preview);
+    gtk_box_append(GTK_BOX(prev_card), sp_ui_wrap_label_new("Aktif Veri Seti Onizleme (Ilk 25 Varlik)", "sp-section-title"));
+    ctx->grid_preview = sp_ui_table_new();
+    gtk_box_append(GTK_BOX(prev_card), ctx->grid_preview);
+    ctx->lbl_count_info = sp_ui_wrap_label_new("", "sp-muted");
+    gtk_box_append(GTK_BOX(prev_card), ctx->lbl_count_info);
     gtk_box_append(GTK_BOX(page), prev_card);
 
     sp_data_view_refresh(state);
@@ -232,23 +229,25 @@ void sp_data_view_refresh(AppState *state) {
     if (!state || !state->data_ctx) return;
     DataCtx *ctx = (DataCtx *)state->data_ctx;
 
-    GString *gs = g_string_new("");
-    g_string_append_printf(gs,
-        "%-5s | %-9s | %-22s | %10s | %10s | %7s | %12s | %s\n"
-        "---------------------------------------------------------------------------------------------------\n",
-        "ID", "Sembol", "Varlik Adi", "Fiyat(TL)", "Getiri(TL)", "Risk", "Hacim", "MaxQty");
+    sp_ui_table_clear(ctx->grid_preview);
+    const char *hdrs[] = { "Sembol", "Varlik Adi", "Fiyat (TL)", "Getiri (TL)", "Risk", "Hacim", "MaxQty" };
+    sp_ui_table_add_header(ctx->grid_preview, hdrs, 7);
 
     size_t show = (state->assets.count > 25) ? 25 : state->assets.count;
     for (size_t i = 0; i < show; ++i) {
         const Asset *a = &state->assets.items[i];
-        g_string_append_printf(gs,
-            "%-5u | %-9s | %-22.22s | %10.1f | %10.1f | %7.1f | %12.0f | %u\n",
-            a->id, a->symbol, a->name, a->price, a->expected_return, a->risk_score, a->volume, a->max_quantity);
-    }
-    if (state->assets.count > show) {
-        g_string_append_printf(gs, "... (toplam %zu varlik)\n", state->assets.count);
+        char p_s[24], r_s[24], rk_s[16], v_s[24], q_s[16];
+        snprintf(p_s, sizeof(p_s), "%.0f", a->price);
+        snprintf(r_s, sizeof(r_s), "+%.1f", a->expected_return);
+        snprintf(rk_s, sizeof(rk_s), "%.1f", a->risk_score);
+        snprintf(v_s, sizeof(v_s), "%.0f", a->volume);
+        snprintf(q_s, sizeof(q_s), "%u", a->max_quantity);
+        const char *row[] = { a->symbol, a->name, p_s, r_s, rk_s, v_s, q_s };
+        sp_ui_table_add_row(ctx->grid_preview, (int)(i + 1), row, 7, NULL);
     }
 
-    gtk_label_set_text(GTK_LABEL(ctx->lbl_preview), gs->str);
-    g_string_free(gs, TRUE);
+    char info[128];
+    snprintf(info, sizeof(info), "Toplam %zu varlik ve %zu gunluk fiyat serisi bellekte aktif.",
+             state->assets.count, state->prices.count);
+    gtk_label_set_text(GTK_LABEL(ctx->lbl_count_info), info);
 }

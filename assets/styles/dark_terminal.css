@@ -258,3 +258,49 @@ notebook > header tab:checked {
     border-bottom: 1px solid #222E40;
     font-size: 12px;
 }
+
+.sp-flow,
+.sp-flow-child {
+    background-color: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+.sp-grid-table {
+    background-color: #131B28;
+    border: 1px solid #263244;
+    border-radius: 8px;
+    padding: 6px;
+}
+
+.sp-tbl-hdr-cell {
+    background-color: #0F1724;
+    color: #94A3B8;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 7px 6px;
+    border-bottom: 1px solid #334155;
+}
+
+.sp-tbl-cell {
+    color: #E2E8F0;
+    font-size: 12px;
+    padding: 6px 6px;
+}
+
+.sp-tbl-cell-alt {
+    background-color: rgba(255, 255, 255, 0.025);
+    color: #E2E8F0;
+    font-size: 12px;
+    padding: 6px 6px;
+}
+
+.sp-tbl-pos {
+    color: #4ADE80;
+    font-weight: 700;
+}
+
+.sp-tbl-accent {
+    color: #60A5FA;
+    font-weight: 700;
+}

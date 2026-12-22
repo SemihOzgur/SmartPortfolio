@@ -78,6 +78,7 @@ if(SP_BUILD_GUI AND SP_HAS_GTK4 AND SP_HAS_CAIRO)
         src/ui/main.c
         src/ui/app_state.c
         src/ui/theme.c
+        src/ui/responsive.c
         src/ui/charts.c
         src/ui/explain_dialog.c
         src/ui/dashboard_view.c

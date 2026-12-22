@@ -1,5 +1,6 @@
 #include "ui/explain_dialog.h"
 #include "ui/charts.h"
+#include "ui/responsive.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -93,19 +94,12 @@ static void on_dialog_destroy(GtkWidget *w, gpointer ud) {
 static GtkWidget *make_section_card(const char *title, const char *body, bool mono) {
     GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_add_css_class(card, "sp-card");
+    gtk_widget_set_hexpand(card, TRUE);
 
-    GtkWidget *lbl_t = gtk_label_new(title);
-    gtk_label_set_xalign(GTK_LABEL(lbl_t), 0.0f);
-    gtk_widget_add_css_class(lbl_t, "sp-section-title");
-    gtk_box_append(GTK_BOX(card), lbl_t);
+    gtk_box_append(GTK_BOX(card), sp_ui_wrap_label_new(title, "sp-section-title"));
 
-    GtkWidget *lbl_b = gtk_label_new(body ? body : "-");
-    gtk_label_set_xalign(GTK_LABEL(lbl_b), 0.0f);
-    gtk_label_set_wrap(GTK_LABEL(lbl_b), TRUE);
+    GtkWidget *lbl_b = sp_ui_wrap_label_new(body ? body : "-", mono ? "sp-mono" : NULL);
     gtk_label_set_selectable(GTK_LABEL(lbl_b), TRUE);
-    if (mono) {
-        gtk_widget_add_css_class(lbl_b, "sp-mono");
-    }
     gtk_box_append(GTK_BOX(card), lbl_b);
     return card;
 }
@@ -134,26 +128,20 @@ void sp_show_explain_dialog(GtkWindow *parent,
 
     GtkWidget *win = gtk_window_new();
     gtk_window_set_title(GTK_WINDOW(win), entry->name);
-    gtk_window_set_default_size(GTK_WINDOW(win), 860, 720);
+    gtk_window_set_default_size(GTK_WINDOW(win), 820, 680);
+    gtk_window_set_resizable(GTK_WINDOW(win), TRUE);
     if (parent) {
         gtk_window_set_transient_for(GTK_WINDOW(win), parent);
     }
     g_signal_connect(win, "destroy", G_CALLBACK(on_dialog_destroy), ctx);
 
-    GtkWidget *scroll = gtk_scrolled_window_new();
+    GtkWidget *root = NULL;
+    GtkWidget *scroll = sp_ui_page_scroll_new(&root);
     gtk_window_set_child(GTK_WINDOW(win), scroll);
 
-    GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
-    gtk_widget_add_css_class(root, "sp-page");
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), root);
+    gtk_box_append(GTK_BOX(root), sp_ui_wrap_label_new(entry->name, "sp-page-title"));
 
-    /* Header */
-    GtkWidget *title = gtk_label_new(entry->name);
-    gtk_label_set_xalign(GTK_LABEL(title), 0.0f);
-    gtk_widget_add_css_class(title, "sp-page-title");
-    gtk_box_append(GTK_BOX(root), title);
-
-    GtkWidget *badges = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *badges = sp_ui_flow_new(1, 3, 8, FALSE);
     char b1[96], b2[96], b3[128];
     snprintf(b1, sizeof(b1), "Yaklasim: %s", entry->paradigm);
     snprintf(b2, sizeof(b2), "Zaman: %s", entry->time_complexity);
@@ -162,9 +150,9 @@ void sp_show_explain_dialog(GtkWindow *parent,
     GtkWidget *l1 = gtk_label_new(b1); gtk_widget_add_css_class(l1, "sp-badge-blue");
     GtkWidget *l2 = gtk_label_new(b2); gtk_widget_add_css_class(l2, "sp-badge-green");
     GtkWidget *l3 = gtk_label_new(b3); gtk_widget_add_css_class(l3, "sp-badge-amber");
-    gtk_box_append(GTK_BOX(badges), l1);
-    gtk_box_append(GTK_BOX(badges), l2);
-    gtk_box_append(GTK_BOX(badges), l3);
+    sp_ui_flow_append(badges, l1);
+    sp_ui_flow_append(badges, l2);
+    sp_ui_flow_append(badges, l3);
     gtk_box_append(GTK_BOX(root), badges);
 
     if (live_result_summary && *live_result_summary) {
@@ -175,50 +163,42 @@ void sp_show_explain_dialog(GtkWindow *parent,
     gtk_box_append(GTK_BOX(root), make_section_card("Pseudocode (Gercek C Implementasyonu ile Birebir)", entry->pseudocode, true));
     gtk_box_append(GTK_BOX(root), make_section_card("Adim Adim Ornek", entry->step_example, false));
 
-    /* Live Step Animation Panel if trace exists */
     if (ctx->has_trace) {
         GtkWidget *anim_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
         gtk_widget_add_css_class(anim_card, "sp-card-accent");
-
-        GtkWidget *atitle = gtk_label_new("Gercek Adim Animasyonu (C Cekirdek Kaydi)");
-        gtk_label_set_xalign(GTK_LABEL(atitle), 0.0f);
-        gtk_widget_add_css_class(atitle, "sp-section-title");
-        gtk_box_append(GTK_BOX(anim_card), atitle);
+        gtk_box_append(GTK_BOX(anim_card), sp_ui_wrap_label_new("Gercek Adim Animasyonu (C Cekirdek Kaydi)", "sp-section-title"));
 
         ctx->drawing_area = gtk_drawing_area_new();
-        gtk_widget_set_size_request(ctx->drawing_area, -1, 250);
+        gtk_widget_set_hexpand(ctx->drawing_area, TRUE);
+        gtk_widget_set_size_request(ctx->drawing_area, 220, 250);
         gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->drawing_area), explain_draw, ctx, NULL);
         gtk_box_append(GTK_BOX(anim_card), ctx->drawing_area);
 
-        GtkWidget *ctrl = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *ctrl = sp_ui_flow_new(1, 4, 8, FALSE);
         GtkWidget *btn_prev = gtk_button_new_with_label("< Onceki");
         ctx->play_btn = gtk_button_new_with_label("Oynat");
         GtkWidget *btn_next = gtk_button_new_with_label("Sonraki >");
         gtk_widget_add_css_class(btn_prev, "sp-btn-secondary");
         gtk_widget_add_css_class(ctx->play_btn, "sp-btn-primary");
         gtk_widget_add_css_class(btn_next, "sp-btn-secondary");
-
         ctx->step_label = gtk_label_new("");
-        gtk_widget_set_hexpand(ctx->step_label, TRUE);
-        gtk_label_set_xalign(GTK_LABEL(ctx->step_label), 1.0f);
 
         g_signal_connect(btn_prev, "clicked", G_CALLBACK(on_prev_clicked), ctx);
         g_signal_connect(ctx->play_btn, "clicked", G_CALLBACK(on_play_clicked), ctx);
         g_signal_connect(btn_next, "clicked", G_CALLBACK(on_next_clicked), ctx);
 
-        gtk_box_append(GTK_BOX(ctrl), btn_prev);
-        gtk_box_append(GTK_BOX(ctrl), ctx->play_btn);
-        gtk_box_append(GTK_BOX(ctrl), btn_next);
-        gtk_box_append(GTK_BOX(ctrl), ctx->step_label);
+        sp_ui_flow_append(ctrl, btn_prev);
+        sp_ui_flow_append(ctrl, ctx->play_btn);
+        sp_ui_flow_append(ctrl, btn_next);
+        sp_ui_flow_append(ctrl, ctx->step_label);
         gtk_box_append(GTK_BOX(anim_card), ctrl);
         gtk_box_append(GTK_BOX(root), anim_card);
         update_step_ui(ctx);
     }
 
-    GtkWidget *pros_cons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-    gtk_box_set_homogeneous(GTK_BOX(pros_cons), TRUE);
-    gtk_box_append(GTK_BOX(pros_cons), make_section_card("Avantajlar", entry->advantages, false));
-    gtk_box_append(GTK_BOX(pros_cons), make_section_card("Dezavantajlar", entry->disadvantages, false));
+    GtkWidget *pros_cons = sp_ui_flow_new(1, 2, 12, TRUE);
+    sp_ui_flow_append(pros_cons, make_section_card("Avantajlar", entry->advantages, false));
+    sp_ui_flow_append(pros_cons, make_section_card("Dezavantajlar", entry->disadvantages, false));
     gtk_box_append(GTK_BOX(root), pros_cons);
 
     gtk_box_append(GTK_BOX(root), make_section_card("Hangi Durumlarda Tercih Edilmeli?", entry->when_to_use, false));

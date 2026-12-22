@@ -6,6 +6,7 @@
 #include "core/algo_trace.h"
 #include "ui/charts.h"
 #include "ui/explain_dialog.h"
+#include "ui/responsive.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,20 +20,21 @@ typedef struct {
     GtkWidget       *chk_max_qty;
     GtkWidget       *lbl_dataset_info;
 
-    /* 3-Column Result Panel */
+    /* 3-Panel Result Area */
     GtkWidget       *lbl_logic;
     GtkWidget       *draw_trace;
     GtkWidget       *lbl_step_counter;
     GtkWidget       *btn_play;
-    GtkWidget       *lbl_results;
+    GtkWidget       *lbl_results_summary;
+    GtkWidget       *grid_selected;
     GtkWidget       *lbl_metrics;
     GtkWidget       *draw_alloc;
 
     /* Comparison Tab */
-    GtkWidget       *lbl_cmp_table;
+    GtkWidget       *grid_cmp;
+    GtkWidget       *lbl_cmp_note;
     GtkWidget       *draw_cmp;
 
-    /* Active single-run state */
     PortfolioResult  active_res;
     AlgoTracer       tracer;
     AlgoId           active_algo_id;
@@ -94,21 +96,13 @@ static gboolean on_pf_anim_tick(gpointer ud) {
 }
 
 static void on_pf_prev(GtkButton *b, gpointer ud) {
-    (void)b;
-    PortfolioCtx *ctx = (PortfolioCtx *)ud;
-    if (ctx->step_idx > 0) {
-        ctx->step_idx--;
-        update_step_display(ctx);
-    }
+    (void)b; PortfolioCtx *ctx = (PortfolioCtx *)ud;
+    if (ctx->step_idx > 0) { ctx->step_idx--; update_step_display(ctx); }
 }
 
 static void on_pf_next(GtkButton *b, gpointer ud) {
-    (void)b;
-    PortfolioCtx *ctx = (PortfolioCtx *)ud;
-    if (ctx->step_idx + 1 < ctx->tracer.count) {
-        ctx->step_idx++;
-        update_step_display(ctx);
-    }
+    (void)b; PortfolioCtx *ctx = (PortfolioCtx *)ud;
+    if (ctx->step_idx + 1 < ctx->tracer.count) { ctx->step_idx++; update_step_display(ctx); }
 }
 
 static void on_pf_play(GtkButton *b, gpointer ud) {
@@ -162,14 +156,14 @@ static void on_run_single(GtkButton *b, gpointer ud) {
     }
 
     if (st != SP_OK) {
-        gtk_label_set_text(GTK_LABEL(ctx->lbl_results), sp_status_string(st));
+        gtk_label_set_text(GTK_LABEL(ctx->lbl_results_summary), sp_status_string(st));
         return;
     }
 
     const AlgoGuideEntry *guide = sp_algo_catalog_get(aid);
     char logic_buf[2048];
     snprintf(logic_buf, sizeof(logic_buf),
-             "%s\n\nYaklasim: %s\nZaman: %s | Bellek: %s\nOptimalite: %s\n\n%s\n\nCalistirma Ozeti:\n%s",
+             "%s\nYaklasim: %s | Zaman: %s | Bellek: %s\nOptimalite: %s\n\n%s\n\n%s",
              guide ? guide->name : ctx->active_res.algorithm_name,
              guide ? guide->paradigm : "-",
              guide ? guide->time_complexity : "-",
@@ -179,49 +173,47 @@ static void on_run_single(GtkButton *b, gpointer ud) {
              ctx->active_res.summary_explanation);
     gtk_label_set_text(GTK_LABEL(ctx->lbl_logic), logic_buf);
 
-    /* Right panel: detailed financial output + selected assets */
-    GString *gs = g_string_new("");
-    g_string_append_printf(gs,
-        "Algoritma: %s\n"
-        "Toplam Sermaye:    %10.2f TL\n"
-        "Kullanilan Sermaye:%10.2f TL\n"
-        "Kalan Sermaye:     %10.2f TL\n"
-        "Beklenen Getiri:  +%10.2f TL\n"
-        "Secilen Varlik:    %zu / %zu uygun\n"
-        "Agirlikli Ort Risk:%.1f / 100\n",
-        ctx->active_res.algorithm_name,
-        ctx->active_res.total_budget,
-        ctx->active_res.used_capital,
-        ctx->active_res.remaining_capital,
-        ctx->active_res.total_expected_return,
-        ctx->active_res.selection_count,
-        ctx->active_res.eligible_count,
-        ctx->active_res.weighted_avg_risk);
-
+    char sum_buf[512];
     if (aid == ALGO_ID_KNAPSACK_DP) {
-        g_string_append_printf(gs, "DP Kapasite:       W=%zu (adim=%.0f TL)\n",
-                               ctx->active_res.dp_capacity_units, ctx->active_res.scale_step);
+        snprintf(sum_buf, sizeof(sum_buf),
+                 "Toplam Sermaye: %.2f TL  |  Kullanilan: %.2f TL  |  Kalan: %.2f TL\n"
+                 "Beklenen Getiri: +%.2f TL  |  Secilen: %zu / %zu uygun  |  Ort Risk: %.1f\n"
+                 "DP Kapasite: W=%zu (Adim=%.0f TL)",
+                 ctx->active_res.total_budget, ctx->active_res.used_capital,
+                 ctx->active_res.remaining_capital, ctx->active_res.total_expected_return,
+                 ctx->active_res.selection_count, ctx->active_res.eligible_count,
+                 ctx->active_res.weighted_avg_risk,
+                 ctx->active_res.dp_capacity_units, ctx->active_res.scale_step);
+    } else {
+        snprintf(sum_buf, sizeof(sum_buf),
+                 "Toplam Sermaye: %.2f TL  |  Kullanilan: %.2f TL  |  Kalan: %.2f TL\n"
+                 "Beklenen Getiri: +%.2f TL  |  Secilen: %zu / %zu uygun  |  Ort Risk: %.1f",
+                 ctx->active_res.total_budget, ctx->active_res.used_capital,
+                 ctx->active_res.remaining_capital, ctx->active_res.total_expected_return,
+                 ctx->active_res.selection_count, ctx->active_res.eligible_count,
+                 ctx->active_res.weighted_avg_risk);
     }
+    gtk_label_set_text(GTK_LABEL(ctx->lbl_results_summary), sum_buf);
 
-    g_string_append(gs, "\n--- Secilen Varliklar ---\n");
-    size_t max_show = (ctx->active_res.selection_count > 18) ? 18 : ctx->active_res.selection_count;
-    for (size_t i = 0; i < max_show; ++i) {
+    /* Responsive selected assets grid */
+    sp_ui_table_clear(ctx->grid_selected);
+    const char *hdrs[] = { "Sembol", "Ayrilan (TL)", "Getiri (TL)", "Oran", "Risk" };
+    sp_ui_table_add_header(ctx->grid_selected, hdrs, 5);
+    size_t show = (ctx->active_res.selection_count > 16) ? 16 : ctx->active_res.selection_count;
+    for (size_t i = 0; i < show; ++i) {
         const PortfolioSelection *s = &ctx->active_res.selections[i];
-        g_string_append_printf(gs, "%2zu. %-7s | %8.0f TL | +%7.1f TL | %%%5.1f | Risk:%4.1f\n",
-                               i + 1, s->symbol, s->allocated_capital,
-                               s->expected_gain, s->fraction * 100.0, s->risk_score);
+        char c1[32], c2[32], c3[24], c4[24];
+        snprintf(c1, sizeof(c1), "%.0f", s->allocated_capital);
+        snprintf(c2, sizeof(c2), "+%.1f", s->expected_gain);
+        snprintf(c3, sizeof(c3), "%%%.1f", s->fraction * 100.0);
+        snprintf(c4, sizeof(c4), "%.1f", s->risk_score);
+        const char *row[] = { s->symbol, c1, c2, c3, c4 };
+        sp_ui_table_add_row(ctx->grid_selected, (int)(i + 1), row, 5, NULL);
     }
-    if (ctx->active_res.selection_count > max_show) {
-        g_string_append_printf(gs, "... (+%zu varlik daha)\n", ctx->active_res.selection_count - max_show);
-    }
-
-    gtk_label_set_text(GTK_LABEL(ctx->lbl_results), gs->str);
-    g_string_free(gs, TRUE);
 
     char met[256];
     snprintf(met, sizeof(met),
-             "Gercek Calisma Suresi: %.3f ms (%.1f us)  |  Ek Bellek (Aux Peak): %.2f KB  |  "
-             "Girdi Bellegi: %.2f KB  |  Islem Sayisi: %llu  |  Guncelleme: %llu",
+             "Sure: %.3f ms (%.1f us)  |  Ek Bellek (Aux): %.2f KB  |  Girdi: %.2f KB  |  Islem: %llu  |  Yazma: %llu",
              ctx->active_res.metrics.elapsed_us / 1000.0,
              ctx->active_res.metrics.elapsed_us,
              (double)ctx->active_res.metrics.aux_peak_bytes / 1024.0,
@@ -254,33 +246,35 @@ static void on_compare_all(GtkButton *b, gpointer ud) {
     ctx->state->has_portfolio_cmp = true;
 
     const PortfolioComparison *c = &ctx->state->last_portfolio_cmp;
-    char tbl[2048];
-    snprintf(tbl, sizeof(tbl),
-             "AYNI VERI SETI (%zu varlik) VE AYNI BUTCE (%.0f TL, Risk <= %.1f) KARSILASTIRMASI\n"
-             "---------------------------------------------------------------------------------------------------\n"
-             "Algoritma                      | Model    | Toplam Getiri | Kullanilan  | Sure (ms) | Ek Bellek | Acik\n"
-             "---------------------------------------------------------------------------------------------------\n"
-             "0/1 Knapsack (DP)              | 0/1 Tam  | %10.2f TL | %9.0f TL | %9.3f | %7.1f KB | %%0.00 (Optimal)\n"
-             "0/1 Greedy Sezgiseli           | 0/1 Tam  | %10.2f TL | %9.0f TL | %9.3f | %7.1f KB | %%%.2f\n"
-             "Fractional (Getiri/Maliyet)    | Kesirli  | %10.2f TL | %9.0f TL | %9.3f | %7.1f KB | Kesirli Optimal\n"
-             "Risk-Duyarli Greedy (G/Risk)   | Kesirli  | %10.2f TL | %9.0f TL | %9.3f | %7.1f KB | Risk Ort: %.1f\n"
-             "---------------------------------------------------------------------------------------------------\n"
-             "AKADEMIK NOT: Fractional Knapsack ve 0/1 Knapsack farkli matematiksel problemler cozer.\n"
-             "Optimalite Acigi = ((DP - Greedy01) / DP) x 100 = %%%.2f (yalnizca ayni 0/1 kisiti altinda hesaplanir).",
-             ctx->state->assets.count, budget, risk_lim,
-             c->dp_01.total_expected_return, c->dp_01.used_capital,
-             c->dp_01.metrics.elapsed_us / 1000.0, (double)c->dp_01.metrics.aux_peak_bytes / 1024.0,
-             c->greedy_01.total_expected_return, c->greedy_01.used_capital,
-             c->greedy_01.metrics.elapsed_us / 1000.0, (double)c->greedy_01.metrics.aux_peak_bytes / 1024.0,
-             c->optimality_gap_pct,
-             c->fractional_cost.total_expected_return, c->fractional_cost.used_capital,
-             c->fractional_cost.metrics.elapsed_us / 1000.0, (double)c->fractional_cost.metrics.aux_peak_bytes / 1024.0,
-             c->fractional_risk.total_expected_return, c->fractional_risk.used_capital,
-             c->fractional_risk.metrics.elapsed_us / 1000.0, (double)c->fractional_risk.metrics.aux_peak_bytes / 1024.0,
-             c->fractional_risk.weighted_avg_risk,
-             c->optimality_gap_pct);
+    sp_ui_table_clear(ctx->grid_cmp);
+    const char *hdrs[] = { "Algoritma", "Model", "Getiri (TL)", "Kullanilan", "Sure (ms)", "Ek Bellek", "Not / Acik" };
+    sp_ui_table_add_header(ctx->grid_cmp, hdrs, 7);
 
-    gtk_label_set_text(GTK_LABEL(ctx->lbl_cmp_table), tbl);
+    const PortfolioResult *arr[4] = { &c->dp_01, &c->greedy_01, &c->fractional_cost, &c->fractional_risk };
+    const char *names[4] = { "0/1 Knapsack (DP)", "0/1 Greedy Sezgiseli", "Fractional (G/Maliyet)", "Greedy (G/Risk)" };
+    const char *models[4] = { "0/1 Tam", "0/1 Tam", "Kesirli", "Kesirli" };
+
+    for (int i = 0; i < 4; ++i) {
+        char g_s[32], u_s[32], t_s[24], m_s[24], n_s[40];
+        snprintf(g_s, sizeof(g_s), "+%.2f", arr[i]->total_expected_return);
+        snprintf(u_s, sizeof(u_s), "%.0f TL", arr[i]->used_capital);
+        snprintf(t_s, sizeof(t_s), "%.3f", arr[i]->metrics.elapsed_us / 1000.0);
+        snprintf(m_s, sizeof(m_s), "%.1f KB", (double)arr[i]->metrics.aux_peak_bytes / 1024.0);
+        if (i == 0) snprintf(n_s, sizeof(n_s), "%%0.00 (Optimal)");
+        else if (i == 1) snprintf(n_s, sizeof(n_s), "Acik: %%%.2f", c->optimality_gap_pct);
+        else if (i == 2) snprintf(n_s, sizeof(n_s), "Kesirli Optimal");
+        else snprintf(n_s, sizeof(n_s), "Ort Risk: %.1f", arr[i]->weighted_avg_risk);
+        const char *row[] = { names[i], models[i], g_s, u_s, t_s, m_s, n_s };
+        sp_ui_table_add_row(ctx->grid_cmp, i + 1, row, 7, (i == 0) ? "sp-tbl-pos" : NULL);
+    }
+
+    char note[384];
+    snprintf(note, sizeof(note),
+             "Ayni %zu varlik ve %.0f TL butce (Risk <= %.1f) uzerinde calistirildi. "
+             "AKADEMIK NOT: Fractional ve 0/1 farkli matematiksel problemler cozer. "
+             "Optimalite Acigi = ((DP - 0/1 Greedy) / DP) x 100 = %%%.2f.",
+             ctx->state->assets.count, budget, risk_lim, c->optimality_gap_pct);
+    gtk_label_set_text(GTK_LABEL(ctx->lbl_cmp_note), note);
     gtk_widget_queue_draw(ctx->draw_cmp);
     sp_app_state_notify_dashboard(ctx->state);
 }
@@ -301,63 +295,57 @@ GtkWidget *sp_portfolio_view_create(AppState *state) {
     sp_portfolio_result_init(&ctx->active_res);
     sp_tracer_init(&ctx->tracer, 512);
 
-    GtkWidget *scroll = gtk_scrolled_window_new();
-    GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
-    gtk_widget_add_css_class(page, "sp-page");
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), page);
+    GtkWidget *page = NULL;
+    GtkWidget *scroll = sp_ui_page_scroll_new(&page);
 
-    GtkWidget *title = gtk_label_new("Modul A — Sermaye Kisitli Portfoy Optimizasyonu");
-    gtk_label_set_xalign(GTK_LABEL(title), 0.0f);
-    gtk_widget_add_css_class(title, "sp-page-title");
-    gtk_box_append(GTK_BOX(page), title);
-
-    ctx->lbl_dataset_info = gtk_label_new("");
-    gtk_label_set_xalign(GTK_LABEL(ctx->lbl_dataset_info), 0.0f);
-    gtk_widget_add_css_class(ctx->lbl_dataset_info, "sp-page-subtitle");
+    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new("Modul A — Sermaye Kisitli Portfoy Optimizasyonu", "sp-page-title"));
+    ctx->lbl_dataset_info = sp_ui_wrap_label_new("", "sp-page-subtitle");
     gtk_box_append(GTK_BOX(page), ctx->lbl_dataset_info);
 
-    /* Control Card */
-    GtkWidget *ctrl = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-    gtk_widget_add_css_class(ctrl, "sp-card");
+    /* Responsive Control Card (2 wrapping FlowBox rows) */
+    GtkWidget *ctrl_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_widget_add_css_class(ctrl_card, "sp-card");
 
+    GtkWidget *row1 = sp_ui_flow_new(1, 5, 10, FALSE);
     GtkWidget *b_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_box_append(GTK_BOX(b_box), gtk_label_new("Sermaye (TL)"));
     ctx->spin_budget = gtk_spin_button_new_with_range(1000.0, 5000000.0, 5000.0);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(ctx->spin_budget), state->current_budget);
     gtk_box_append(GTK_BOX(b_box), ctx->spin_budget);
-    gtk_box_append(GTK_BOX(ctrl), b_box);
+    sp_ui_flow_append(row1, b_box);
 
     GtkWidget *r_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_box_append(GTK_BOX(r_box), gtk_label_new("Risk Limiti (<=)"));
     ctx->spin_risk = gtk_spin_button_new_with_range(5.0, 100.0, 5.0);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(ctx->spin_risk), state->current_risk_limit);
     gtk_box_append(GTK_BOX(r_box), ctx->spin_risk);
-    gtk_box_append(GTK_BOX(ctrl), r_box);
+    sp_ui_flow_append(row1, r_box);
 
     GtkWidget *d_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_box_append(GTK_BOX(d_box), gtk_label_new("DP Adimi (TL)"));
     ctx->spin_delta = gtk_spin_button_new_with_range(1.0, 1000.0, 10.0);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(ctx->spin_delta), 10.0);
     gtk_box_append(GTK_BOX(d_box), ctx->spin_delta);
-    gtk_box_append(GTK_BOX(ctrl), d_box);
+    sp_ui_flow_append(row1, d_box);
 
     GtkWidget *a_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
-    gtk_widget_set_hexpand(a_box, TRUE);
     gtk_box_append(GTK_BOX(a_box), gtk_label_new("Algoritma Secimi"));
     const char *algo_items[] = {
-        "0/1 Knapsack — Dynamic Programming [O(nW), Optimal]",
-        "Fractional Knapsack — Greedy Getiri/Maliyet [O(n log n), Optimal Kesirli]",
-        "Risk-Duyarli Greedy — Getiri/Risk [O(n log n), Sezgisel]",
-        "0/1 Greedy Sezgiseli — Getiri/Maliyet [O(n log n), Adil 0/1 Karsilastirma]",
+        "0/1 Knapsack — DP [O(nW)]",
+        "Fractional — Getiri/Maliyet [O(n log n)]",
+        "Greedy — Getiri/Risk [Sezgisel]",
+        "0/1 Greedy Sezgiseli [Adil 0/1]",
         NULL
     };
     ctx->combo_algo = gtk_drop_down_new_from_strings(algo_items);
     gtk_box_append(GTK_BOX(a_box), ctx->combo_algo);
-    gtk_box_append(GTK_BOX(ctrl), a_box);
+    sp_ui_flow_append(row1, a_box);
 
     ctx->chk_max_qty = gtk_check_button_new_with_label("Kesirli Max Miktar");
-    gtk_box_append(GTK_BOX(ctrl), ctx->chk_max_qty);
+    sp_ui_flow_append(row1, ctx->chk_max_qty);
+    gtk_box_append(GTK_BOX(ctrl_card), row1);
 
+    GtkWidget *row2 = sp_ui_flow_new(1, 3, 10, FALSE);
     GtkWidget *btn_run = gtk_button_new_with_label("Algoritmayi Calistir");
     GtkWidget *btn_cmp = gtk_button_new_with_label("Tumunu Karsilastir");
     GtkWidget *btn_how = gtk_button_new_with_label("Nasil Calisir?");
@@ -367,51 +355,42 @@ GtkWidget *sp_portfolio_view_create(AppState *state) {
     g_signal_connect(btn_run, "clicked", G_CALLBACK(on_run_single), ctx);
     g_signal_connect(btn_cmp, "clicked", G_CALLBACK(on_compare_all), ctx);
     g_signal_connect(btn_how, "clicked", G_CALLBACK(on_how_it_works), ctx);
-    gtk_box_append(GTK_BOX(ctrl), btn_run);
-    gtk_box_append(GTK_BOX(ctrl), btn_cmp);
-    gtk_box_append(GTK_BOX(ctrl), btn_how);
+    sp_ui_flow_append(row2, btn_run);
+    sp_ui_flow_append(row2, btn_cmp);
+    sp_ui_flow_append(row2, btn_how);
+    gtk_box_append(GTK_BOX(ctrl_card), row2);
 
-    gtk_box_append(GTK_BOX(page), ctrl);
+    gtk_box_append(GTK_BOX(page), ctrl_card);
 
-    /* Notebook: Single Run Inspector + Greedy vs DP Comparison */
+    /* Notebook */
     GtkWidget *nb = gtk_notebook_new();
+    gtk_widget_set_hexpand(nb, TRUE);
     gtk_box_append(GTK_BOX(page), nb);
 
-    /* TAB 1: 3-Column Execution & Explanation Panel */
+    /* TAB 1 */
     GtkWidget *tab1 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_set_margin_top(tab1, 12);
 
-    GtkWidget *cols = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-    gtk_box_set_homogeneous(GTK_BOX(cols), TRUE);
+    /* Responsive 3-card flow (3 cols when wide, 2 or 1 when narrow) */
+    GtkWidget *cols = sp_ui_flow_new(1, 3, 12, TRUE);
 
-    /* LEFT: Logic */
     GtkWidget *left_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(left_card, "sp-card");
-    GtkWidget *lt = gtk_label_new("SOL: Algoritmanin Calisma Mantigi");
-    gtk_label_set_xalign(GTK_LABEL(lt), 0.0f);
-    gtk_widget_add_css_class(lt, "sp-section-title");
-    gtk_box_append(GTK_BOX(left_card), lt);
-    ctx->lbl_logic = gtk_label_new("Algoritmayi secip 'Algoritmayi Calistir' butonuna basin.");
-    gtk_label_set_xalign(GTK_LABEL(ctx->lbl_logic), 0.0f);
-    gtk_label_set_yalign(GTK_LABEL(ctx->lbl_logic), 0.0f);
-    gtk_label_set_wrap(GTK_LABEL(ctx->lbl_logic), TRUE);
+    gtk_box_append(GTK_BOX(left_card), sp_ui_wrap_label_new("SOL: Calisma Mantigi", "sp-section-title"));
+    ctx->lbl_logic = sp_ui_wrap_label_new("Algoritmayi secip 'Algoritmayi Calistir' butonuna basin.", NULL);
     gtk_box_append(GTK_BOX(left_card), ctx->lbl_logic);
-    gtk_box_append(GTK_BOX(cols), left_card);
+    sp_ui_flow_append(cols, left_card);
 
-    /* CENTER: Step-by-step trace */
     GtkWidget *mid_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(mid_card, "sp-card");
-    GtkWidget *mt = gtk_label_new("ORTA: Adim Adim Gercek Isleyis");
-    gtk_label_set_xalign(GTK_LABEL(mt), 0.0f);
-    gtk_widget_add_css_class(mt, "sp-section-title");
-    gtk_box_append(GTK_BOX(mid_card), mt);
-
+    gtk_box_append(GTK_BOX(mid_card), sp_ui_wrap_label_new("ORTA: Adim Adim Gercek Isleyis", "sp-section-title"));
     ctx->draw_trace = gtk_drawing_area_new();
-    gtk_widget_set_size_request(ctx->draw_trace, -1, 250);
+    gtk_widget_set_hexpand(ctx->draw_trace, TRUE);
+    gtk_widget_set_size_request(ctx->draw_trace, 220, 240);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->draw_trace), draw_pf_trace, ctx, NULL);
     gtk_box_append(GTK_BOX(mid_card), ctx->draw_trace);
 
-    GtkWidget *step_ctrl = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    GtkWidget *step_ctrl = sp_ui_flow_new(1, 4, 6, FALSE);
     GtkWidget *bp = gtk_button_new_with_label("<");
     ctx->btn_play = gtk_button_new_with_label("Oynat");
     GtkWidget *bn = gtk_button_new_with_label(">");
@@ -419,77 +398,67 @@ GtkWidget *sp_portfolio_view_create(AppState *state) {
     gtk_widget_add_css_class(ctx->btn_play, "sp-btn-primary");
     gtk_widget_add_css_class(bn, "sp-btn-secondary");
     ctx->lbl_step_counter = gtk_label_new("Adim: 0 / 0");
-    gtk_widget_set_hexpand(ctx->lbl_step_counter, TRUE);
-    gtk_label_set_xalign(GTK_LABEL(ctx->lbl_step_counter), 1.0f);
     g_signal_connect(bp, "clicked", G_CALLBACK(on_pf_prev), ctx);
     g_signal_connect(ctx->btn_play, "clicked", G_CALLBACK(on_pf_play), ctx);
     g_signal_connect(bn, "clicked", G_CALLBACK(on_pf_next), ctx);
-    gtk_box_append(GTK_BOX(step_ctrl), bp);
-    gtk_box_append(GTK_BOX(step_ctrl), ctx->btn_play);
-    gtk_box_append(GTK_BOX(step_ctrl), bn);
-    gtk_box_append(GTK_BOX(step_ctrl), ctx->lbl_step_counter);
+    sp_ui_flow_append(step_ctrl, bp);
+    sp_ui_flow_append(step_ctrl, ctx->btn_play);
+    sp_ui_flow_append(step_ctrl, bn);
+    sp_ui_flow_append(step_ctrl, ctx->lbl_step_counter);
     gtk_box_append(GTK_BOX(mid_card), step_ctrl);
-    gtk_box_append(GTK_BOX(cols), mid_card);
+    sp_ui_flow_append(cols, mid_card);
 
-    /* RIGHT: Results */
     GtkWidget *right_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(right_card, "sp-card");
-    GtkWidget *rt = gtk_label_new("SAG: Hesaplanan Sonuclar & Secilen Varliklar");
-    gtk_label_set_xalign(GTK_LABEL(rt), 0.0f);
-    gtk_widget_add_css_class(rt, "sp-section-title");
-    gtk_box_append(GTK_BOX(right_card), rt);
-    ctx->lbl_results = gtk_label_new("-");
-    gtk_label_set_xalign(GTK_LABEL(ctx->lbl_results), 0.0f);
-    gtk_label_set_yalign(GTK_LABEL(ctx->lbl_results), 0.0f);
-    gtk_label_set_selectable(GTK_LABEL(ctx->lbl_results), TRUE);
-    gtk_widget_add_css_class(ctx->lbl_results, "sp-mono");
-    gtk_box_append(GTK_BOX(right_card), ctx->lbl_results);
-    gtk_box_append(GTK_BOX(cols), right_card);
+    gtk_box_append(GTK_BOX(right_card), sp_ui_wrap_label_new("SAG: Hesaplanan Sonuclar", "sp-section-title"));
+    ctx->lbl_results_summary = sp_ui_wrap_label_new("-", "sp-mono");
+    gtk_box_append(GTK_BOX(right_card), ctx->lbl_results_summary);
+    ctx->grid_selected = sp_ui_table_new();
+    gtk_box_append(GTK_BOX(right_card), ctx->grid_selected);
+    sp_ui_flow_append(cols, right_card);
 
     gtk_box_append(GTK_BOX(tab1), cols);
 
-    /* Allocation Chart */
     GtkWidget *alloc_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_add_css_class(alloc_card, "sp-card");
     ctx->draw_alloc = gtk_drawing_area_new();
-    gtk_widget_set_size_request(ctx->draw_alloc, -1, 220);
+    gtk_widget_set_hexpand(ctx->draw_alloc, TRUE);
+    gtk_widget_set_size_request(ctx->draw_alloc, 240, 220);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->draw_alloc), draw_pf_alloc, ctx, NULL);
     gtk_box_append(GTK_BOX(alloc_card), ctx->draw_alloc);
     gtk_box_append(GTK_BOX(tab1), alloc_card);
 
-    /* Bottom Metrics Bar */
     GtkWidget *met_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_add_css_class(met_card, "sp-card-accent");
-    ctx->lbl_metrics = gtk_label_new("Performans metrikleri calistirma sonrasi burada gosterilir.");
-    gtk_label_set_xalign(GTK_LABEL(ctx->lbl_metrics), 0.0f);
-    gtk_widget_add_css_class(ctx->lbl_metrics, "sp-mono");
+    ctx->lbl_metrics = sp_ui_wrap_label_new("Performans metrikleri calistirma sonrasi burada gosterilir.", "sp-mono");
     gtk_box_append(GTK_BOX(met_card), ctx->lbl_metrics);
     gtk_box_append(GTK_BOX(tab1), met_card);
 
     gtk_notebook_append_page(GTK_NOTEBOOK(nb), tab1, gtk_label_new("Tekli Algoritma Inceleme"));
 
-    /* TAB 2: Greedy vs DP Comparison */
+    /* TAB 2 */
     GtkWidget *tab2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_set_margin_top(tab2, 12);
 
     GtkWidget *cmp_tcard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(cmp_tcard, "sp-card");
-    ctx->lbl_cmp_table = gtk_label_new("Karsilastirma tablosunu olusturmak icin 'Tumunu Karsilastir' butonuna basin.");
-    gtk_label_set_xalign(GTK_LABEL(ctx->lbl_cmp_table), 0.0f);
-    gtk_label_set_selectable(GTK_LABEL(ctx->lbl_cmp_table), TRUE);
-    gtk_widget_add_css_class(ctx->lbl_cmp_table, "sp-mono");
-    gtk_box_append(GTK_BOX(cmp_tcard), ctx->lbl_cmp_table);
+    gtk_box_append(GTK_BOX(cmp_tcard), sp_ui_wrap_label_new("Greedy vs Dynamic Programming Karsilastirmasi", "sp-section-title"));
+    ctx->grid_cmp = sp_ui_table_new();
+    gtk_box_append(GTK_BOX(cmp_tcard), ctx->grid_cmp);
+    ctx->lbl_cmp_note = sp_ui_wrap_label_new("Karsilastirma tablosu icin 'Tumunu Karsilastir' butonuna basin.", "sp-muted");
+    gtk_box_append(GTK_BOX(cmp_tcard), ctx->lbl_cmp_note);
     gtk_box_append(GTK_BOX(tab2), cmp_tcard);
 
     GtkWidget *cmp_gcard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(cmp_gcard, "sp-card");
     ctx->draw_cmp = gtk_drawing_area_new();
-    gtk_widget_set_size_request(ctx->draw_cmp, -1, 290);
+    gtk_widget_set_hexpand(ctx->draw_cmp, TRUE);
+    gtk_widget_set_size_request(ctx->draw_cmp, 240, 280);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->draw_cmp), draw_pf_cmp, ctx, NULL);
     gtk_box_append(GTK_BOX(cmp_gcard), ctx->draw_cmp);
     gtk_box_append(GTK_BOX(tab2), cmp_gcard);
 
-    gtk_notebook_append_page(GTK_NOTEBOOK(nb), tab2, gtk_label_new("Greedy vs Dynamic Programming (Optimalite Acigi)"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), tab2, gtk_label_new("Greedy vs DP (Optimalite Acigi)"));
 
     sp_portfolio_view_refresh(state);
     return scroll;

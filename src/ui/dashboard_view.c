@@ -1,5 +1,6 @@
 #include "ui/views.h"
 #include "ui/charts.h"
+#include "ui/responsive.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -46,11 +47,13 @@ static GtkWidget *make_kpi_card(const char *label, GtkWidget **out_val_lbl, cons
 
     GtkWidget *l1 = gtk_label_new(label);
     gtk_label_set_xalign(GTK_LABEL(l1), 0.0f);
+    gtk_label_set_ellipsize(GTK_LABEL(l1), PANGO_ELLIPSIZE_END);
     gtk_widget_add_css_class(l1, "sp-kpi-label");
     gtk_box_append(GTK_BOX(card), l1);
 
     GtkWidget *l2 = gtk_label_new("-");
     gtk_label_set_xalign(GTK_LABEL(l2), 0.0f);
+    gtk_label_set_ellipsize(GTK_LABEL(l2), PANGO_ELLIPSIZE_END);
     gtk_widget_add_css_class(l2, val_css ? val_css : "sp-kpi-value");
     gtk_box_append(GTK_BOX(card), l2);
 
@@ -68,40 +71,29 @@ GtkWidget *sp_dashboard_view_create(AppState *state) {
     ctx->state = state;
     state->dashboard_ctx = ctx;
 
-    GtkWidget *scroll = gtk_scrolled_window_new();
-    GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
-    gtk_widget_add_css_class(page, "sp-page");
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), page);
+    GtkWidget *page = NULL;
+    GtkWidget *scroll = sp_ui_page_scroll_new(&page);
 
-    /* Title */
-    GtkWidget *title = gtk_label_new("Dashboard — Finansal Algoritma Laboratuvari");
-    gtk_label_set_xalign(GTK_LABEL(title), 0.0f);
-    gtk_widget_add_css_class(title, "sp-page-title");
-    gtk_box_append(GTK_BOX(page), title);
+    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new("Dashboard — Finansal Algoritma Laboratuvari", "sp-page-title"));
+    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new(
+        "C17 + GTK4 + Cairo tabanli gercek zamanli algoritma karsilastirma ve performans analiz platformu.",
+        "sp-page-subtitle"));
 
-    GtkWidget *sub = gtk_label_new(
-        "C17 + GTK4 + Cairo tabanli gercek zamanli algoritma karsilastirma ve performans analiz platformu.");
-    gtk_label_set_xalign(GTK_LABEL(sub), 0.0f);
-    gtk_widget_add_css_class(sub, "sp-page-subtitle");
-    gtk_box_append(GTK_BOX(page), sub);
+    /* Responsive 5 KPI Cards (wraps cleanly from 5 -> 3 -> 2 -> 1 columns) */
+    GtkWidget *kpi_flow = sp_ui_flow_new(1, 5, 12, TRUE);
+    sp_ui_flow_append(kpi_flow, make_kpi_card("TOPLAM VARLIK", &ctx->kpi_assets, "sp-kpi-value"));
+    sp_ui_flow_append(kpi_flow, make_kpi_card("MEVCUT SERMAYE", &ctx->kpi_budget, "sp-kpi-accent"));
+    sp_ui_flow_append(kpi_flow, make_kpi_card("ORTALAMA RISK", &ctx->kpi_avg_risk, "sp-kpi-value"));
+    sp_ui_flow_append(kpi_flow, make_kpi_card("EN YUKSEK GETIRI", &ctx->kpi_max_ret, "sp-kpi-positive"));
+    sp_ui_flow_append(kpi_flow, make_kpi_card("SON BENCHMARK", &ctx->kpi_bench, "sp-kpi-accent"));
+    gtk_box_append(GTK_BOX(page), kpi_flow);
 
-    /* 5 KPI Cards */
-    GtkWidget *kpi_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-    gtk_box_set_homogeneous(GTK_BOX(kpi_row), TRUE);
-    gtk_box_append(GTK_BOX(kpi_row), make_kpi_card("TOPLAM VARLIK", &ctx->kpi_assets, "sp-kpi-value"));
-    gtk_box_append(GTK_BOX(kpi_row), make_kpi_card("MEVCUT SERMAYE", &ctx->kpi_budget, "sp-kpi-accent"));
-    gtk_box_append(GTK_BOX(kpi_row), make_kpi_card("ORTALAMA RISK SKORU", &ctx->kpi_avg_risk, "sp-kpi-value"));
-    gtk_box_append(GTK_BOX(kpi_row), make_kpi_card("EN YUKSEK GETIRI", &ctx->kpi_max_ret, "sp-kpi-positive"));
-    gtk_box_append(GTK_BOX(kpi_row), make_kpi_card("SON BENCHMARK", &ctx->kpi_bench, "sp-kpi-accent"));
-    gtk_box_append(GTK_BOX(page), kpi_row);
-
-    /* Quick Action Bar */
-    GtkWidget *qa_card = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    /* Responsive Quick Action Card */
+    GtkWidget *qa_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(qa_card, "sp-card");
-    GtkWidget *qa_lbl = gtk_label_new("Hizli Erisim:");
-    gtk_widget_add_css_class(qa_lbl, "sp-section-title");
-    gtk_box_append(GTK_BOX(qa_card), qa_lbl);
+    gtk_box_append(GTK_BOX(qa_card), sp_ui_wrap_label_new("Hizli Erisim", "sp-section-title"));
 
+    GtkWidget *qa_flow = sp_ui_flow_new(1, 4, 10, FALSE);
     GtkWidget *b1 = gtk_button_new_with_label("Portfoy Optimizasyonu");
     GtkWidget *b2 = gtk_button_new_with_label("Maksimum Kazanc");
     GtkWidget *b3 = gtk_button_new_with_label("Siralama (50K)");
@@ -114,46 +106,41 @@ GtkWidget *sp_dashboard_view_create(AppState *state) {
     g_signal_connect(b2, "clicked", G_CALLBACK(on_quick_profit), state);
     g_signal_connect(b3, "clicked", G_CALLBACK(on_quick_sort), state);
     g_signal_connect(b4, "clicked", G_CALLBACK(on_quick_bench), state);
-    gtk_box_append(GTK_BOX(qa_card), b1);
-    gtk_box_append(GTK_BOX(qa_card), b2);
-    gtk_box_append(GTK_BOX(qa_card), b3);
-    gtk_box_append(GTK_BOX(qa_card), b4);
+    sp_ui_flow_append(qa_flow, b1);
+    sp_ui_flow_append(qa_flow, b2);
+    sp_ui_flow_append(qa_flow, b3);
+    sp_ui_flow_append(qa_flow, b4);
+    gtk_box_append(GTK_BOX(qa_card), qa_flow);
     gtk_box_append(GTK_BOX(page), qa_card);
 
-    /* Dual Cairo Chart Row */
-    GtkWidget *charts_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
-    gtk_box_set_homogeneous(GTK_BOX(charts_row), TRUE);
+    /* Responsive Dual Cairo Chart Row (2 cols when wide, 1 col when narrow) */
+    GtkWidget *charts_flow = sp_ui_flow_new(1, 2, 12, TRUE);
 
     GtkWidget *c1_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(c1_box, "sp-card");
     ctx->chart_portfolio = gtk_drawing_area_new();
-    gtk_widget_set_size_request(ctx->chart_portfolio, -1, 290);
+    gtk_widget_set_hexpand(ctx->chart_portfolio, TRUE);
+    gtk_widget_set_size_request(ctx->chart_portfolio, 240, 280);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->chart_portfolio), draw_dash_portfolio, ctx, NULL);
     gtk_box_append(GTK_BOX(c1_box), ctx->chart_portfolio);
-    gtk_box_append(GTK_BOX(charts_row), c1_box);
+    sp_ui_flow_append(charts_flow, c1_box);
 
     GtkWidget *c2_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(c2_box, "sp-card");
     ctx->chart_bench = gtk_drawing_area_new();
-    gtk_widget_set_size_request(ctx->chart_bench, -1, 290);
+    gtk_widget_set_hexpand(ctx->chart_bench, TRUE);
+    gtk_widget_set_size_request(ctx->chart_bench, 240, 280);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->chart_bench), draw_dash_bench, ctx, NULL);
     gtk_box_append(GTK_BOX(c2_box), ctx->chart_bench);
-    gtk_box_append(GTK_BOX(charts_row), c2_box);
+    sp_ui_flow_append(charts_flow, c2_box);
 
-    gtk_box_append(GTK_BOX(page), charts_row);
+    gtk_box_append(GTK_BOX(page), charts_flow);
 
     /* Active Dataset Status Card */
     GtkWidget *info_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_add_css_class(info_card, "sp-card");
-    GtkWidget *it = gtk_label_new("Aktif Veri ve Sistem Ozeti");
-    gtk_label_set_xalign(GTK_LABEL(it), 0.0f);
-    gtk_widget_add_css_class(it, "sp-section-title");
-    gtk_box_append(GTK_BOX(info_card), it);
-
-    ctx->status_info = gtk_label_new("");
-    gtk_label_set_xalign(GTK_LABEL(ctx->status_info), 0.0f);
-    gtk_label_set_wrap(GTK_LABEL(ctx->status_info), TRUE);
-    gtk_widget_add_css_class(ctx->status_info, "sp-muted");
+    gtk_box_append(GTK_BOX(info_card), sp_ui_wrap_label_new("Aktif Veri ve Sistem Ozeti", "sp-section-title"));
+    ctx->status_info = sp_ui_wrap_label_new("", "sp-muted");
     gtk_box_append(GTK_BOX(info_card), ctx->status_info);
     gtk_box_append(GTK_BOX(page), info_card);
 
