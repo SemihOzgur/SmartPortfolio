@@ -7,58 +7,36 @@
 typedef struct {
     AppState  *state;
     GtkWidget *kpi_assets;
+    GtkWidget *kpi_assets_hint;
     GtkWidget *kpi_budget;
+    GtkWidget *kpi_budget_hint;
     GtkWidget *kpi_avg_risk;
+    GtkWidget *kpi_risk_hint;
     GtkWidget *kpi_max_ret;
-    GtkWidget *kpi_bench;
+    GtkWidget *kpi_ret_hint;
     GtkWidget *chart_portfolio;
-    GtkWidget *chart_bench;
+    GtkWidget *chart_second;
     GtkWidget *status_info;
 } DashboardCtx;
 
 static void draw_dash_portfolio(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer ud) {
     (void)a;
     DashboardCtx *ctx = (DashboardCtx *)ud;
-    if (ctx->state->has_portfolio_cmp) {
-        sp_chart_draw_portfolio_comparison(cr, w, h, &ctx->state->last_portfolio_cmp);
-    } else {
-        sp_chart_draw_portfolio_comparison(cr, w, h, NULL);
-    }
+    sp_chart_draw_portfolio_comparison(cr, w, h,
+        ctx->state->has_portfolio_cmp ? &ctx->state->last_portfolio_cmp : NULL);
 }
 
-static void draw_dash_bench(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer ud) {
+static void draw_dash_second(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer ud) {
     (void)a;
     DashboardCtx *ctx = (DashboardCtx *)ud;
     if (ctx->state->has_benchmark) {
         sp_chart_draw_benchmark_metric(cr, w, h, &ctx->state->last_benchmark,
                                        BENCH_CAT_SORTING, BENCH_CHART_TIME,
-                                       "Son Benchmark: Merge Sort vs Quick Sort (ms)");
+                                       "Benchmark: Merge Sort vs Quick Sort (ms)");
     } else {
-        sp_chart_draw_benchmark_metric(cr, w, h, NULL,
-                                       BENCH_CAT_SORTING, BENCH_CHART_TIME,
-                                       "Son Benchmark Ozeti");
+        sp_chart_draw_price_and_window(cr, w, h, &ctx->state->prices,
+            ctx->state->has_subarray_cmp ? &ctx->state->last_kadane : NULL, -1);
     }
-}
-
-static GtkWidget *make_kpi_card(const char *label, GtkWidget **out_val_lbl, const char *val_css) {
-    GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
-    gtk_widget_add_css_class(card, "sp-card");
-    gtk_widget_set_hexpand(card, TRUE);
-
-    GtkWidget *l1 = gtk_label_new(label);
-    gtk_label_set_xalign(GTK_LABEL(l1), 0.0f);
-    gtk_label_set_ellipsize(GTK_LABEL(l1), PANGO_ELLIPSIZE_END);
-    gtk_widget_add_css_class(l1, "sp-kpi-label");
-    gtk_box_append(GTK_BOX(card), l1);
-
-    GtkWidget *l2 = gtk_label_new("-");
-    gtk_label_set_xalign(GTK_LABEL(l2), 0.0f);
-    gtk_label_set_ellipsize(GTK_LABEL(l2), PANGO_ELLIPSIZE_END);
-    gtk_widget_add_css_class(l2, val_css ? val_css : "sp-kpi-value");
-    gtk_box_append(GTK_BOX(card), l2);
-
-    *out_val_lbl = l2;
-    return card;
 }
 
 static void on_quick_portfolio(GtkButton *b, gpointer ud) { (void)b; sp_app_state_navigate((AppState *)ud, "portfolio"); }
@@ -74,75 +52,67 @@ GtkWidget *sp_dashboard_view_create(AppState *state) {
     GtkWidget *page = NULL;
     GtkWidget *scroll = sp_ui_page_scroll_new(&page);
 
-    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new("Dashboard — Finansal Algoritma Laboratuvari", "sp-page-title"));
-    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new(
-        "C17 + GTK4 + Cairo tabanli gercek zamanli algoritma karsilastirma ve performans analiz platformu.",
-        "sp-page-subtitle"));
+    GtkWidget *btn_bench = gtk_button_new_with_label("Benchmark Baslat ->");
+    gtk_widget_add_css_class(btn_bench, "sp-btn-primary");
+    g_signal_connect(btn_bench, "clicked", G_CALLBACK(on_quick_bench), state);
 
-    /* Responsive 5 KPI Cards (wraps cleanly from 5 -> 3 -> 2 -> 1 columns) */
-    GtkWidget *kpi_flow = sp_ui_flow_new(1, 5, 12, TRUE);
-    sp_ui_flow_append(kpi_flow, make_kpi_card("TOPLAM VARLIK", &ctx->kpi_assets, "sp-kpi-value"));
-    sp_ui_flow_append(kpi_flow, make_kpi_card("MEVCUT SERMAYE", &ctx->kpi_budget, "sp-kpi-accent"));
-    sp_ui_flow_append(kpi_flow, make_kpi_card("ORTALAMA RISK", &ctx->kpi_avg_risk, "sp-kpi-value"));
-    sp_ui_flow_append(kpi_flow, make_kpi_card("EN YUKSEK GETIRI", &ctx->kpi_max_ret, "sp-kpi-positive"));
-    sp_ui_flow_append(kpi_flow, make_kpi_card("SON BENCHMARK", &ctx->kpi_bench, "sp-kpi-accent"));
+    gtk_box_append(GTK_BOX(page), sp_ui_page_header_new(
+        "Genel Bakis",
+        "SmartPortfolio C17 + GTK4 algoritma karsilastirma ve performans laboratuvari.",
+        NULL, btn_bench));
+
+    /* 4 Clean KPI Cards */
+    GtkWidget *kpi_flow = sp_ui_flow_new(1, 4, 12, TRUE);
+    sp_ui_flow_append(kpi_flow, sp_ui_kpi_card_new("TOPLAM VARLIK", "-", "sp-kpi-value", &ctx->kpi_assets, &ctx->kpi_assets_hint));
+    sp_ui_flow_append(kpi_flow, sp_ui_kpi_card_new("MEVCUT SERMAYE", "-", "sp-kpi-accent", &ctx->kpi_budget, &ctx->kpi_budget_hint));
+    sp_ui_flow_append(kpi_flow, sp_ui_kpi_card_new("ORTALAMA RISK", "-", "sp-kpi-amber", &ctx->kpi_avg_risk, &ctx->kpi_risk_hint));
+    sp_ui_flow_append(kpi_flow, sp_ui_kpi_card_new("OPTIMAL DP GETIRI", "-", "sp-kpi-positive", &ctx->kpi_max_ret, &ctx->kpi_ret_hint));
     gtk_box_append(GTK_BOX(page), kpi_flow);
 
-    /* Responsive Quick Action Card */
-    GtkWidget *qa_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_widget_add_css_class(qa_card, "sp-card");
-    gtk_box_append(GTK_BOX(qa_card), sp_ui_wrap_label_new("Hizli Erisim", "sp-section-title"));
-
-    GtkWidget *qa_flow = sp_ui_flow_new(1, 4, 10, FALSE);
-    GtkWidget *b1 = gtk_button_new_with_label("Portfoy Optimizasyonu");
-    GtkWidget *b2 = gtk_button_new_with_label("Maksimum Kazanc");
-    GtkWidget *b3 = gtk_button_new_with_label("Siralama (50K)");
-    GtkWidget *b4 = gtk_button_new_with_label("Benchmark Laboratuvari");
-    gtk_widget_add_css_class(b1, "sp-btn-primary");
-    gtk_widget_add_css_class(b2, "sp-btn-secondary");
-    gtk_widget_add_css_class(b3, "sp-btn-secondary");
-    gtk_widget_add_css_class(b4, "sp-btn-success");
-    g_signal_connect(b1, "clicked", G_CALLBACK(on_quick_portfolio), state);
-    g_signal_connect(b2, "clicked", G_CALLBACK(on_quick_profit), state);
-    g_signal_connect(b3, "clicked", G_CALLBACK(on_quick_sort), state);
-    g_signal_connect(b4, "clicked", G_CALLBACK(on_quick_bench), state);
-    sp_ui_flow_append(qa_flow, b1);
-    sp_ui_flow_append(qa_flow, b2);
-    sp_ui_flow_append(qa_flow, b3);
-    sp_ui_flow_append(qa_flow, b4);
-    gtk_box_append(GTK_BOX(qa_card), qa_flow);
-    gtk_box_append(GTK_BOX(page), qa_card);
-
-    /* Responsive Dual Cairo Chart Row (2 cols when wide, 1 col when narrow) */
-    GtkWidget *charts_flow = sp_ui_flow_new(1, 2, 12, TRUE);
+    /* Dual Live Cairo Charts */
+    GtkWidget *charts_flow = sp_ui_flow_new(1, 2, 14, TRUE);
 
     GtkWidget *c1_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(c1_box, "sp-card");
     ctx->chart_portfolio = gtk_drawing_area_new();
     gtk_widget_set_hexpand(ctx->chart_portfolio, TRUE);
-    gtk_widget_set_size_request(ctx->chart_portfolio, 240, 280);
+    gtk_widget_set_size_request(ctx->chart_portfolio, 240, 290);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->chart_portfolio), draw_dash_portfolio, ctx, NULL);
     gtk_box_append(GTK_BOX(c1_box), ctx->chart_portfolio);
     sp_ui_flow_append(charts_flow, c1_box);
 
     GtkWidget *c2_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(c2_box, "sp-card");
-    ctx->chart_bench = gtk_drawing_area_new();
-    gtk_widget_set_hexpand(ctx->chart_bench, TRUE);
-    gtk_widget_set_size_request(ctx->chart_bench, 240, 280);
-    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->chart_bench), draw_dash_bench, ctx, NULL);
-    gtk_box_append(GTK_BOX(c2_box), ctx->chart_bench);
+    ctx->chart_second = gtk_drawing_area_new();
+    gtk_widget_set_hexpand(ctx->chart_second, TRUE);
+    gtk_widget_set_size_request(ctx->chart_second, 240, 290);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->chart_second), draw_dash_second, ctx, NULL);
+    gtk_box_append(GTK_BOX(c2_box), ctx->chart_second);
     sp_ui_flow_append(charts_flow, c2_box);
-
     gtk_box_append(GTK_BOX(page), charts_flow);
 
-    /* Active Dataset Status Card */
-    GtkWidget *info_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
-    gtk_widget_add_css_class(info_card, "sp-card");
-    gtk_box_append(GTK_BOX(info_card), sp_ui_wrap_label_new("Aktif Veri ve Sistem Ozeti", "sp-section-title"));
+    /* Clean Quick Navigation + Status Footer */
+    GtkWidget *bottom = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_widget_add_css_class(bottom, "sp-card-soft");
+
+    GtkWidget *qa = sp_ui_flow_new(1, 3, 10, FALSE);
+    GtkWidget *b1 = gtk_button_new_with_label("Portfoy Optimizasyonu");
+    GtkWidget *b2 = gtk_button_new_with_label("Maksimum Kazanc");
+    GtkWidget *b3 = gtk_button_new_with_label("Siralama (50.000 Kayit)");
+    gtk_widget_add_css_class(b1, "sp-btn-secondary");
+    gtk_widget_add_css_class(b2, "sp-btn-secondary");
+    gtk_widget_add_css_class(b3, "sp-btn-secondary");
+    g_signal_connect(b1, "clicked", G_CALLBACK(on_quick_portfolio), state);
+    g_signal_connect(b2, "clicked", G_CALLBACK(on_quick_profit), state);
+    g_signal_connect(b3, "clicked", G_CALLBACK(on_quick_sort), state);
+    sp_ui_flow_append(qa, b1);
+    sp_ui_flow_append(qa, b2);
+    sp_ui_flow_append(qa, b3);
+    gtk_box_append(GTK_BOX(bottom), qa);
+
     ctx->status_info = sp_ui_wrap_label_new("", "sp-muted");
-    gtk_box_append(GTK_BOX(info_card), ctx->status_info);
-    gtk_box_append(GTK_BOX(page), info_card);
+    gtk_box_append(GTK_BOX(bottom), ctx->status_info);
+    gtk_box_append(GTK_BOX(page), bottom);
 
     sp_dashboard_view_refresh(state);
     return scroll;
@@ -152,45 +122,44 @@ void sp_dashboard_view_refresh(AppState *state) {
     if (!state || !state->dashboard_ctx) return;
     DashboardCtx *ctx = (DashboardCtx *)state->dashboard_ctx;
 
-    char buf[128];
+    char buf[128], hint[128];
     snprintf(buf, sizeof(buf), "%zu", state->assets.count);
+    snprintf(hint, sizeof(hint), "%s", state->asset_source_label);
     gtk_label_set_text(GTK_LABEL(ctx->kpi_assets), buf);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_assets_hint), hint);
 
     snprintf(buf, sizeof(buf), "%.0f TL", state->current_budget);
+    snprintf(hint, sizeof(hint), "Risk Limiti <= %.0f", state->current_risk_limit);
     gtk_label_set_text(GTK_LABEL(ctx->kpi_budget), buf);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_budget_hint), hint);
 
     double risk_sum = 0.0;
-    double max_ret = 0.0;
     for (size_t i = 0; i < state->assets.count; ++i) {
         risk_sum += state->assets.items[i].risk_score;
-        if (state->assets.items[i].expected_return > max_ret) {
-            max_ret = state->assets.items[i].expected_return;
-        }
     }
     double avg_risk = (state->assets.count > 0) ? (risk_sum / (double)state->assets.count) : 0.0;
     snprintf(buf, sizeof(buf), "%.1f / 100", avg_risk);
+    snprintf(hint, sizeof(hint), "Seed: %llu", (unsigned long long)state->current_seed);
     gtk_label_set_text(GTK_LABEL(ctx->kpi_avg_risk), buf);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_risk_hint), hint);
 
-    snprintf(buf, sizeof(buf), "+%.0f TL", max_ret);
-    gtk_label_set_text(GTK_LABEL(ctx->kpi_max_ret), buf);
-
-    if (state->has_benchmark) {
-        snprintf(buf, sizeof(buf), "%zu olcum", state->last_benchmark.count);
-    } else if (state->has_portfolio_cmp) {
-        snprintf(buf, sizeof(buf), "Acik %%%.2f", state->last_portfolio_cmp.optimality_gap_pct);
+    if (state->has_portfolio_cmp) {
+        snprintf(buf, sizeof(buf), "+%.0f TL", state->last_portfolio_cmp.dp_01.total_expected_return);
+        snprintf(hint, sizeof(hint), "0/1 Greedy Acigi: %%%.2f", state->last_portfolio_cmp.optimality_gap_pct);
     } else {
         snprintf(buf, sizeof(buf), "Hazir");
+        snprintf(hint, sizeof(hint), "Hesaplama bekleniyor");
     }
-    gtk_label_set_text(GTK_LABEL(ctx->kpi_bench), buf);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_max_ret), buf);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_ret_hint), hint);
 
-    char info[512];
+    char info[384];
     snprintf(info, sizeof(info),
-             "Varlik Kaynagi: %s  |  Fiyat Serisi: %s (%zu gun)\n"
-             "Aktif Risk Limiti: <= %.1f  |  Seed: %llu  |  Not: Uygulama yalnizca akademik ve deneysel amaclidir.",
-             state->asset_source_label, state->price_source_label, state->prices.count,
-             state->current_risk_limit, (unsigned long long)state->current_seed);
+             "Fiyat Serisi: %s (%zu gun)  |  %s  |  Akademik amacli deneysel analiz platformudur.",
+             state->price_source_label, state->prices.count,
+             state->has_benchmark ? "Benchmark olcumleri hazir" : "Benchmark icin 'Benchmark Baslat' butonunu kullanin");
     gtk_label_set_text(GTK_LABEL(ctx->status_info), info);
 
     gtk_widget_queue_draw(ctx->chart_portfolio);
-    gtk_widget_queue_draw(ctx->chart_bench);
+    gtk_widget_queue_draw(ctx->chart_second);
 }

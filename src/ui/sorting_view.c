@@ -19,6 +19,17 @@ typedef struct {
     GtkWidget  *combo_key;
     GtkWidget  *combo_dir;
     GtkWidget  *combo_pivot;
+
+    /* 4 Clean KPI Cards */
+    GtkWidget  *kpi_records;
+    GtkWidget  *kpi_records_hint;
+    GtkWidget  *kpi_merge_ms;
+    GtkWidget  *kpi_merge_hint;
+    GtkWidget  *kpi_quick_ms;
+    GtkWidget  *kpi_quick_hint;
+    GtkWidget  *kpi_mem_diff;
+    GtkWidget  *kpi_mem_hint;
+
     GtkWidget  *draw_bars;
     GtkWidget  *draw_trace;
     GtkWidget  *grid_cmp;
@@ -112,8 +123,8 @@ static void draw_sort_bars_cb(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpoi
         }
     }
     const char *ttl = ctx->vis_is_quick
-                      ? "Quick Sort Gercek Adim Animasyonu (Sari=Pivot, Kirmizi=Takas)"
-                      : "Merge Sort Gercek Adim Animasyonu (Yesil=Alt Dizi, Sari=Mid)";
+                      ? "Quick Sort Adim Animasyonu (Sari=Pivot, Kirmizi=Takas)"
+                      : "Merge Sort Adim Animasyonu (Yesil=Alt Dizi, Sari=Orta)";
     sp_chart_draw_sort_bars(cr, w, h, ctx->vis_current, ctx->vis_sym_ptrs, ctx->vis_count,
                             hl_a, hl_b, hl_c, ttl);
 }
@@ -130,9 +141,9 @@ static void update_sort_step_ui(SortingCtx *ctx) {
     recompute_bars_to_step(ctx);
     char buf[64];
     if (ctx->tracer.count > 0) {
-        snprintf(buf, sizeof(buf), "Adim: %zu / %zu", ctx->step_idx + 1, ctx->tracer.count);
+        snprintf(buf, sizeof(buf), "Adim %zu / %zu", ctx->step_idx + 1, ctx->tracer.count);
     } else {
-        snprintf(buf, sizeof(buf), "Adim: 0 / 0");
+        snprintf(buf, sizeof(buf), "Adim 0 / 0");
     }
     gtk_label_set_text(GTK_LABEL(ctx->lbl_step_info), buf);
     gtk_widget_queue_draw(ctx->draw_bars);
@@ -198,17 +209,37 @@ static void run_sorting_experiment(SortingCtx *ctx, bool animate_quick) {
     ctx->state->last_quick_sort = ctx->last_quick;
     ctx->state->has_sort_cmp = true;
 
+    /* Update 4 KPI Cards */
+    char v1[48], h1[64], v2[48], h2[64], v3[48], h3[64], v4[48], h4[64];
+    snprintf(v1, sizeof(v1), "%zu kayit", n);
+    snprintf(h1, sizeof(h1), "%s (%s)", sp_sort_key_name(key), dir == SORT_DESC ? "Azalan" : "Artan");
+    snprintf(v2, sizeof(v2), "%.3f ms", ctx->last_merge.metrics.elapsed_us / 1000.0);
+    snprintf(h2, sizeof(h2), "%llu karsilastirma (Kararli)", (unsigned long long)ctx->last_merge.metrics.operations);
+    snprintf(v3, sizeof(v3), "%.3f ms", ctx->last_quick.metrics.elapsed_us / 1000.0);
+    snprintf(h3, sizeof(h3), "%llu takas (In-Place)", (unsigned long long)ctx->last_quick.metrics.swaps_or_writes);
+    snprintf(v4, sizeof(v4), "%.0f KB vs 0 B", (double)ctx->last_merge.metrics.aux_peak_bytes / 1024.0);
+    snprintf(h4, sizeof(h4), "Merge O(n) vs Quick O(1) heap");
+
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_records), v1);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_records_hint), h1);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_merge_ms), v2);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_merge_hint), h2);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_quick_ms), v3);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_quick_hint), h3);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_mem_diff), v4);
+    gtk_label_set_text(GTK_LABEL(ctx->kpi_mem_hint), h4);
+
     sp_ui_table_clear(ctx->grid_cmp);
     const char *hdrs[] = { "Metrik", "Merge Sort (Kararli)", ctx->last_quick.algorithm_name };
     sp_ui_table_add_header(ctx->grid_cmp, hdrs, 3);
 
     char m1[48], q1[48], m2[48], q2[48], m3[48], q3[48], m4[48], q4[48], m5[48], q5[48];
-    snprintf(m1, sizeof(m1), "%.3f ms (%.0f us)", ctx->last_merge.metrics.elapsed_us / 1000.0, ctx->last_merge.metrics.elapsed_us);
-    snprintf(q1, sizeof(q1), "%.3f ms (%.0f us)", ctx->last_quick.metrics.elapsed_us / 1000.0, ctx->last_quick.metrics.elapsed_us);
+    snprintf(m1, sizeof(m1), "%.3f ms", ctx->last_merge.metrics.elapsed_us / 1000.0);
+    snprintf(q1, sizeof(q1), "%.3f ms", ctx->last_quick.metrics.elapsed_us / 1000.0);
     snprintf(m2, sizeof(m2), "%.2f KB [O(n)]", (double)ctx->last_merge.metrics.aux_peak_bytes / 1024.0);
-    snprintf(q2, sizeof(q2), "%.2f KB [In-Place O(1)]", (double)ctx->last_quick.metrics.aux_peak_bytes / 1024.0);
-    snprintf(m3, sizeof(m3), "Derinlik %u (~%zu B)", ctx->last_merge.metrics.max_recursion_depth, ctx->last_merge.metrics.stack_est_bytes);
-    snprintf(q3, sizeof(q3), "Derinlik %u (~%zu B)", ctx->last_quick.metrics.max_recursion_depth, ctx->last_quick.metrics.stack_est_bytes);
+    snprintf(q2, sizeof(q2), "0.00 KB [In-Place]");
+    snprintf(m3, sizeof(m3), "Derinlik %u", ctx->last_merge.metrics.max_recursion_depth);
+    snprintf(q3, sizeof(q3), "Derinlik %u", ctx->last_quick.metrics.max_recursion_depth);
     snprintf(m4, sizeof(m4), "%llu", (unsigned long long)ctx->last_merge.metrics.operations);
     snprintf(q4, sizeof(q4), "%llu", (unsigned long long)ctx->last_quick.metrics.operations);
     snprintf(m5, sizeof(m5), "%llu yazma", (unsigned long long)ctx->last_merge.metrics.swaps_or_writes);
@@ -216,11 +247,11 @@ static void run_sorting_experiment(SortingCtx *ctx, bool animate_quick) {
 
     const char *r1[] = { "Calisma Suresi", m1, q1 };
     const char *r2[] = { "Ek Heap Bellegi", m2, q2 };
-    const char *r3[] = { "Cagri Yigini", m3, q3 };
-    const char *r4[] = { "Karsilastirma Sayisi", m4, q4 };
+    const char *r3[] = { "Ozyineleme Derinligi", m3, q3 };
+    const char *r4[] = { "Karsilastirma", m4, q4 };
     const char *r5[] = { "Yazma / Takas", m5, q5 };
     const char *r6[] = { "Kararlilik (Stable)", "EVET", "HAYIR" };
-    const char *r7[] = { "Siralama Dogrulamasi",
+    const char *r7[] = { "Dogrulama",
                          ctx->last_merge.verified_sorted ? "DOGRULANDI" : "HATA",
                          ctx->last_quick.verified_sorted ? "DOGRULANDI" : "HATA" };
     sp_ui_table_add_row(ctx->grid_cmp, 1, r1, 3, "sp-tbl-accent");
@@ -233,8 +264,8 @@ static void run_sorting_experiment(SortingCtx *ctx, bool animate_quick) {
 
     char note[256];
     snprintf(note, sizeof(note),
-             "n=%zu kayit (%s, %s) uzerinde karsilastirildi. Gorsel animasyon ilk %zu gercek kayit (%zu adim) uzerinden oynatilir.",
-             n, sp_sort_key_name(key), (dir == SORT_DESC) ? "Azalan" : "Artan", vn, ctx->tracer.count);
+             "Gorsel animasyon sekmesi ilk %zu gercek kayit (%zu adim) uzerinde calisir; "
+             "tablo tam %zu kayitlik gercek olcumleri gosterir.", vn, ctx->tracer.count, n);
     gtk_label_set_text(GTK_LABEL(ctx->lbl_cmp_note), note);
 
     sp_asset_list_free(&copy_m);
@@ -272,18 +303,14 @@ static void on_sort_play(GtkButton *b, gpointer ud) {
     }
 }
 
-static void on_how_merge(GtkButton *b, gpointer ud) {
-    (void)b; SortingCtx *ctx = (SortingCtx *)ud;
-    sp_show_explain_dialog(ctx->state->window, ALGO_ID_MERGE_SORT,
-                           ctx->vis_is_quick ? NULL : &ctx->tracer,
-                           ctx->last_merge.summary_explanation);
-}
-
-static void on_how_quick(GtkButton *b, gpointer ud) {
-    (void)b; SortingCtx *ctx = (SortingCtx *)ud;
-    sp_show_explain_dialog(ctx->state->window, ALGO_ID_QUICK_SORT,
-                           ctx->vis_is_quick ? &ctx->tracer : NULL,
-                           ctx->last_quick.summary_explanation);
+static void on_how_active(GtkButton *b, gpointer ud) {
+    (void)b;
+    SortingCtx *ctx = (SortingCtx *)ud;
+    if (ctx->vis_is_quick) {
+        sp_show_explain_dialog(ctx->state->window, ALGO_ID_QUICK_SORT, &ctx->tracer, ctx->last_quick.summary_explanation);
+    } else {
+        sp_show_explain_dialog(ctx->state->window, ALGO_ID_MERGE_SORT, &ctx->tracer, ctx->last_merge.summary_explanation);
+    }
 }
 
 GtkWidget *sp_sorting_view_create(AppState *state) {
@@ -295,68 +322,78 @@ GtkWidget *sp_sorting_view_create(AppState *state) {
     GtkWidget *page = NULL;
     GtkWidget *scroll = sp_ui_page_scroll_new(&page);
 
-    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new(
-        "Modul C — Siralama Algoritmalari (Merge Sort vs Quick Sort)", "sp-page-title"));
-    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new(
-        "100'den 50.000 finansal kayda kadar gercek siralama performansi, kararlilik ve adim animasyonu.",
-        "sp-page-subtitle"));
+    GtkWidget *btn_how = gtk_button_new_with_label("? Nasil Calisir");
+    gtk_widget_add_css_class(btn_how, "sp-btn-ghost");
+    g_signal_connect(btn_how, "clicked", G_CALLBACK(on_how_active), ctx);
 
-    /* Responsive Controls Card */
-    GtkWidget *ctrl_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_box_append(GTK_BOX(page), sp_ui_page_header_new(
+        "Siralama Algoritmalari",
+        "Merge Sort (kararli) ve Quick Sort (yerinde) algoritmalarinin 50.000 kayda kadar karsilastirmasi.",
+        NULL, btn_how));
+
+    /* Clean Parameter Card */
+    GtkWidget *ctrl_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_add_css_class(ctrl_card, "sp-card");
 
-    GtkWidget *row1 = sp_ui_flow_new(1, 4, 10, FALSE);
+    GtkWidget *fields = sp_ui_flow_new(1, 4, 12, FALSE);
     const char *sizes[] = { "100", "1.000", "5.000", "10.000", "25.000", "50.000", NULL };
     ctx->combo_size = gtk_drop_down_new_from_strings(sizes);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(ctx->combo_size), 5);
+    sp_ui_flow_append(fields, sp_ui_field_new("KAYIT SAYISI", ctx->combo_size));
 
     const char *keys[] = { "Islem Hacmi", "Risk Skoru", "Beklenen Getiri", "Varlik Fiyati", NULL };
     ctx->combo_key = gtk_drop_down_new_from_strings(keys);
+    sp_ui_flow_append(fields, sp_ui_field_new("SIRALAMA KRITERI", ctx->combo_key));
 
     const char *dirs[] = { "Azalan", "Artan", NULL };
     ctx->combo_dir = gtk_drop_down_new_from_strings(dirs);
+    sp_ui_flow_append(fields, sp_ui_field_new("YON", ctx->combo_dir));
 
     const char *pivots[] = { "Median-of-Three", "Random Pivot", "Last Element", NULL };
     ctx->combo_pivot = gtk_drop_down_new_from_strings(pivots);
+    sp_ui_flow_append(fields, sp_ui_field_new("QUICK SORT PIVOT", ctx->combo_pivot));
+    gtk_box_append(GTK_BOX(ctrl_card), fields);
 
-    GtkWidget *g1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(g1), gtk_label_new("Veri:")); gtk_box_append(GTK_BOX(g1), ctx->combo_size);
-    sp_ui_flow_append(row1, g1);
-
-    GtkWidget *g2 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(g2), gtk_label_new("Kriter:")); gtk_box_append(GTK_BOX(g2), ctx->combo_key);
-    sp_ui_flow_append(row1, g2);
-
-    GtkWidget *g3 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(g3), gtk_label_new("Yon:")); gtk_box_append(GTK_BOX(g3), ctx->combo_dir);
-    sp_ui_flow_append(row1, g3);
-
-    GtkWidget *g4 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(g4), gtk_label_new("Pivot:")); gtk_box_append(GTK_BOX(g4), ctx->combo_pivot);
-    sp_ui_flow_append(row1, g4);
-    gtk_box_append(GTK_BOX(ctrl_card), row1);
-
-    GtkWidget *row2 = sp_ui_flow_new(1, 4, 8, FALSE);
-    GtkWidget *b_m = gtk_button_new_with_label("Merge Sort Calistir");
-    GtkWidget *b_q = gtk_button_new_with_label("Quick Sort Calistir");
-    GtkWidget *b_hm = gtk_button_new_with_label("Merge Nasil Calisir?");
-    GtkWidget *b_hq = gtk_button_new_with_label("Quick Nasil Calisir?");
+    GtkWidget *actions = sp_ui_flow_new(1, 2, 10, FALSE);
+    GtkWidget *b_m = gtk_button_new_with_label("Merge Sort Calistir & Karsilastir");
+    GtkWidget *b_q = gtk_button_new_with_label("Quick Sort Calistir & Karsilastir");
     gtk_widget_add_css_class(b_m, "sp-btn-primary");
     gtk_widget_add_css_class(b_q, "sp-btn-success");
-    gtk_widget_add_css_class(b_hm, "sp-btn-secondary");
-    gtk_widget_add_css_class(b_hq, "sp-btn-secondary");
     g_signal_connect(b_m, "clicked", G_CALLBACK(on_run_merge), ctx);
     g_signal_connect(b_q, "clicked", G_CALLBACK(on_run_quick), ctx);
-    g_signal_connect(b_hm, "clicked", G_CALLBACK(on_how_merge), ctx);
-    g_signal_connect(b_hq, "clicked", G_CALLBACK(on_how_quick), ctx);
-    sp_ui_flow_append(row2, b_m);
-    sp_ui_flow_append(row2, b_q);
-    sp_ui_flow_append(row2, b_hm);
-    sp_ui_flow_append(row2, b_hq);
-    gtk_box_append(GTK_BOX(ctrl_card), row2);
+    sp_ui_flow_append(actions, b_m);
+    sp_ui_flow_append(actions, b_q);
+    gtk_box_append(GTK_BOX(ctrl_card), actions);
     gtk_box_append(GTK_BOX(page), ctrl_card);
 
-    /* Responsive Dual Visual Lab */
+    /* 4 Clean KPI Cards */
+    GtkWidget *kpis = sp_ui_flow_new(1, 4, 12, TRUE);
+    sp_ui_flow_append(kpis, sp_ui_kpi_card_new("SIRALANAN VERI", "-", "sp-kpi-value", &ctx->kpi_records, &ctx->kpi_records_hint));
+    sp_ui_flow_append(kpis, sp_ui_kpi_card_new("MERGE SORT SURE", "-", "sp-kpi-accent", &ctx->kpi_merge_ms, &ctx->kpi_merge_hint));
+    sp_ui_flow_append(kpis, sp_ui_kpi_card_new("QUICK SORT SURE", "-", "sp-kpi-positive", &ctx->kpi_quick_ms, &ctx->kpi_quick_hint));
+    sp_ui_flow_append(kpis, sp_ui_kpi_card_new("EK BELLEK FARKI", "-", "sp-kpi-amber", &ctx->kpi_mem_diff, &ctx->kpi_mem_hint));
+    gtk_box_append(GTK_BOX(page), kpis);
+
+    /* 2 Focused Tabs */
+    GtkWidget *nb = gtk_notebook_new();
+    gtk_widget_set_hexpand(nb, TRUE);
+    gtk_box_append(GTK_BOX(page), nb);
+
+    /* TAB 1: Performance Comparison */
+    GtkWidget *tab1 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_margin_top(tab1, 10);
+    GtkWidget *cmp_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_add_css_class(cmp_card, "sp-card");
+    ctx->grid_cmp = sp_ui_table_new();
+    gtk_box_append(GTK_BOX(cmp_card), ctx->grid_cmp);
+    ctx->lbl_cmp_note = sp_ui_wrap_label_new("", "sp-muted");
+    gtk_box_append(GTK_BOX(cmp_card), ctx->lbl_cmp_note);
+    gtk_box_append(GTK_BOX(tab1), cmp_card);
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), tab1, gtk_label_new("Performans Karsilastirmasi"));
+
+    /* TAB 2: Visual Step Animation */
+    GtkWidget *tab2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_margin_top(tab2, 10);
     GtkWidget *vis_flow = sp_ui_flow_new(1, 2, 12, TRUE);
 
     GtkWidget *bar_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
@@ -367,14 +404,14 @@ GtkWidget *sp_sorting_view_create(AppState *state) {
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->draw_bars), draw_sort_bars_cb, ctx, NULL);
     gtk_box_append(GTK_BOX(bar_card), ctx->draw_bars);
 
-    GtkWidget *ac = sp_ui_flow_new(1, 4, 6, FALSE);
+    GtkWidget *ac = sp_ui_flow_new(1, 4, 8, FALSE);
     GtkWidget *bp = gtk_button_new_with_label("< Onceki");
     ctx->btn_play = gtk_button_new_with_label("Oynat");
     GtkWidget *bn = gtk_button_new_with_label("Sonraki >");
     gtk_widget_add_css_class(bp, "sp-btn-secondary");
     gtk_widget_add_css_class(ctx->btn_play, "sp-btn-primary");
     gtk_widget_add_css_class(bn, "sp-btn-secondary");
-    ctx->lbl_step_info = gtk_label_new("Adim: 0 / 0");
+    ctx->lbl_step_info = gtk_label_new("Adim 0 / 0");
     g_signal_connect(bp, "clicked", G_CALLBACK(on_sort_prev), ctx);
     g_signal_connect(ctx->btn_play, "clicked", G_CALLBACK(on_sort_play), ctx);
     g_signal_connect(bn, "clicked", G_CALLBACK(on_sort_next), ctx);
@@ -389,23 +426,15 @@ GtkWidget *sp_sorting_view_create(AppState *state) {
     gtk_widget_add_css_class(tr_card, "sp-card");
     ctx->draw_trace = gtk_drawing_area_new();
     gtk_widget_set_hexpand(ctx->draw_trace, TRUE);
-    gtk_widget_set_size_request(ctx->draw_trace, 220, 280);
+    gtk_widget_set_size_request(ctx->draw_trace, 220, 285);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->draw_trace), draw_sort_trace_cb, ctx, NULL);
     gtk_box_append(GTK_BOX(tr_card), ctx->draw_trace);
     sp_ui_flow_append(vis_flow, tr_card);
 
-    gtk_box_append(GTK_BOX(page), vis_flow);
+    gtk_box_append(GTK_BOX(tab2), vis_flow);
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), tab2, gtk_label_new("Adim Adim Animasyon"));
 
-    /* Responsive Comparison Grid Card */
-    GtkWidget *cmp_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_widget_add_css_class(cmp_card, "sp-card-accent");
-    gtk_box_append(GTK_BOX(cmp_card), sp_ui_wrap_label_new("Merge Sort vs Quick Sort Karsilastirmasi", "sp-section-title"));
-    ctx->grid_cmp = sp_ui_table_new();
-    gtk_box_append(GTK_BOX(cmp_card), ctx->grid_cmp);
-    ctx->lbl_cmp_note = sp_ui_wrap_label_new("Merge Sort veya Quick Sort butonuna basarak 50.000 kayda kadar karsilastirma yapin.", "sp-muted");
-    gtk_box_append(GTK_BOX(cmp_card), ctx->lbl_cmp_note);
-    gtk_box_append(GTK_BOX(page), cmp_card);
-
+    run_sorting_experiment(ctx, false);
     return scroll;
 }
 

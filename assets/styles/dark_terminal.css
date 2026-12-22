@@ -1,30 +1,43 @@
-/* SmartPortfolio — Modern Dark Financial Analysis Terminal (GTK4 CSS) */
+/* SmartPortfolio — Clean Modern Dark Financial Terminal (GTK4 CSS) */
 
 window,
 .sp-root {
-    background-color: #10141C;
-    color: #F8FAFC;
+    background-color: #0D1117;
+    color: #F1F5F9;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
     font-size: 13px;
 }
 
+/* Sidebar */
 .sp-sidebar {
-    background-color: #0B0F17;
+    background-color: #090D14;
     border-right: 1px solid #1E293B;
-    padding: 16px 10px;
+    padding: 20px 12px;
 }
 
 .sp-brand-title {
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 800;
     color: #F8FAFC;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.6px;
+    margin-left: 6px;
 }
 
 .sp-brand-subtitle {
     font-size: 11px;
     color: #64748B;
-    margin-bottom: 14px;
+    margin-left: 6px;
+    margin-bottom: 16px;
+}
+
+.sp-nav-section {
+    font-size: 10px;
+    font-weight: 700;
+    color: #475569;
+    letter-spacing: 0.9px;
+    margin-top: 12px;
+    margin-bottom: 4px;
+    margin-left: 8px;
 }
 
 .sp-nav-list {
@@ -35,92 +48,131 @@ window,
     background-color: transparent;
     border-radius: 8px;
     margin: 2px 0;
-    padding: 9px 12px;
+    padding: 10px 12px;
     color: #94A3B8;
     font-weight: 600;
+    font-size: 13px;
 }
 
 .sp-nav-list row:hover {
-    background-color: #161F2E;
+    background-color: #131C2B;
     color: #F8FAFC;
 }
 
 .sp-nav-list row:selected {
-    background-color: #1D3557;
-    color: #F8FAFC;
+    background-color: rgba(59, 130, 246, 0.16);
+    color: #60A5FA;
     border-left: 3px solid #3B82F6;
 }
 
+/* Page & Headers */
 .sp-page {
-    padding: 20px 24px;
+    padding: 22px 26px;
 }
 
 .sp-page-title {
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 800;
     color: #F8FAFC;
+    letter-spacing: -0.2px;
 }
 
 .sp-page-subtitle {
     font-size: 13px;
     color: #94A3B8;
-    margin-bottom: 12px;
+    margin-top: 2px;
 }
 
+/* Cards */
 .sp-card {
-    background-color: #1A2230;
-    border: 1px solid #263244;
+    background-color: #161E2B;
+    border: 1px solid #243044;
     border-radius: 12px;
-    padding: 16px;
+    padding: 16px 18px;
 }
 
 .sp-card-accent {
-    background-color: #1A2230;
-    border: 1px solid #3B82F6;
+    background-color: #161E2B;
+    border: 1px solid rgba(59, 130, 246, 0.55);
     border-radius: 12px;
-    padding: 16px;
+    padding: 16px 18px;
+}
+
+.sp-card-soft {
+    background-color: #111824;
+    border: 1px solid #1E293B;
+    border-radius: 10px;
+    padding: 12px 14px;
 }
 
 .sp-section-title {
     font-size: 14px;
     font-weight: 700;
-    color: #E2E8F0;
-    margin-bottom: 6px;
+    color: #F1F5F9;
+    margin-bottom: 4px;
 }
 
-.sp-kpi-label {
+.sp-field-label {
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     color: #94A3B8;
     letter-spacing: 0.4px;
 }
 
+/* KPI Cards */
+.sp-kpi-card {
+    background-color: #161E2B;
+    border: 1px solid #243044;
+    border-radius: 12px;
+    padding: 14px 16px;
+}
+
+.sp-kpi-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #64748B;
+    letter-spacing: 0.6px;
+}
+
 .sp-kpi-value {
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 800;
     color: #F8FAFC;
     margin-top: 4px;
 }
 
 .sp-kpi-positive {
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 800;
     color: #22C55E;
     margin-top: 4px;
 }
 
 .sp-kpi-accent {
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 800;
     color: #3B82F6;
     margin-top: 4px;
 }
 
+.sp-kpi-amber {
+    font-size: 20px;
+    font-weight: 800;
+    color: #F59E0B;
+    margin-top: 4px;
+}
+
 .sp-kpi-negative {
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 800;
     color: #EF4444;
     margin-top: 4px;
+}
+
+.sp-kpi-hint {
+    font-size: 11px;
+    color: #64748B;
+    margin-top: 2px;
 }
 
 .sp-muted {
@@ -128,43 +180,45 @@ window,
     font-size: 12px;
 }
 
+/* Badges */
 .sp-badge-blue {
-    background-color: rgba(59, 130, 246, 0.18);
+    background-color: rgba(59, 130, 246, 0.14);
     color: #60A5FA;
-    border: 1px solid rgba(59, 130, 246, 0.4);
-    border-radius: 6px;
-    padding: 3px 8px;
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: 999px;
+    padding: 3px 10px;
     font-size: 11px;
     font-weight: 700;
 }
 
 .sp-badge-green {
-    background-color: rgba(34, 197, 94, 0.16);
+    background-color: rgba(34, 197, 94, 0.14);
     color: #4ADE80;
-    border: 1px solid rgba(34, 197, 94, 0.4);
-    border-radius: 6px;
-    padding: 3px 8px;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    border-radius: 999px;
+    padding: 3px 10px;
     font-size: 11px;
     font-weight: 700;
 }
 
 .sp-badge-amber {
-    background-color: rgba(245, 158, 11, 0.16);
+    background-color: rgba(245, 158, 11, 0.14);
     color: #FBBF24;
-    border: 1px solid rgba(245, 158, 11, 0.4);
-    border-radius: 6px;
-    padding: 3px 8px;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 999px;
+    padding: 3px 10px;
     font-size: 11px;
     font-weight: 700;
 }
 
+/* Buttons */
 button.sp-btn-primary {
     background: #3B82F6;
     color: #FFFFFF;
     font-weight: 700;
     border: none;
     border-radius: 8px;
-    padding: 8px 16px;
+    padding: 9px 16px;
 }
 
 button.sp-btn-primary:hover {
@@ -177,7 +231,7 @@ button.sp-btn-success {
     font-weight: 700;
     border: none;
     border-radius: 8px;
-    padding: 8px 16px;
+    padding: 9px 16px;
 }
 
 button.sp-btn-success:hover {
@@ -185,30 +239,39 @@ button.sp-btn-success:hover {
 }
 
 button.sp-btn-secondary {
-    background: #243044;
+    background: #1E293B;
     color: #E2E8F0;
     font-weight: 600;
     border: 1px solid #334155;
     border-radius: 8px;
-    padding: 7px 14px;
+    padding: 8px 14px;
 }
 
 button.sp-btn-secondary:hover {
-    background: #2E3D56;
+    background: #273549;
 }
 
-entry, spinbutton, dropdown > button, combobox button {
-    background-color: #111827;
+button.sp-btn-ghost {
+    background: transparent;
+    color: #94A3B8;
+    font-weight: 600;
+    border: 1px solid #243044;
+    border-radius: 8px;
+    padding: 7px 12px;
+}
+
+button.sp-btn-ghost:hover {
+    background: #1A2230;
     color: #F8FAFC;
-    border: 1px solid #334155;
-    border-radius: 6px;
 }
 
-textview, textview text {
+/* Form Controls */
+entry, spinbutton, dropdown > button, combobox button {
     background-color: #0F1520;
-    color: #E2E8F0;
-    font-family: "SF Mono", "Menlo", "JetBrains Mono", monospace;
-    font-size: 12px;
+    color: #F8FAFC;
+    border: 1px solid #2D3B52;
+    border-radius: 8px;
+    min-height: 34px;
 }
 
 .sp-mono {
@@ -216,49 +279,52 @@ textview, textview text {
     font-size: 12px;
 }
 
+/* Progress Bar */
 progressbar trough {
     background-color: #1E293B;
     border-radius: 6px;
-    min-height: 10px;
+    min-height: 8px;
 }
 
 progressbar progress {
     background-color: #3B82F6;
     border-radius: 6px;
-    min-height: 10px;
+    min-height: 8px;
 }
 
+/* Clean Pill-like Notebook Tabs */
 notebook > header {
-    background-color: #141B26;
-    border-bottom: 1px solid #263244;
+    background-color: #111824;
+    border: 1px solid #243044;
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 6px;
 }
 
 notebook > header tab {
-    padding: 8px 14px;
+    padding: 8px 16px;
+    border-radius: 7px;
     color: #94A3B8;
     font-weight: 600;
+    border: none;
+}
+
+notebook > header tab:hover {
+    color: #F8FAFC;
+    background-color: rgba(255, 255, 255, 0.04);
 }
 
 notebook > header tab:checked {
-    color: #F8FAFC;
-    border-bottom: 2px solid #3B82F6;
+    background-color: #1E2D45;
+    color: #60A5FA;
+    border-bottom: none;
 }
 
-.sp-table-header {
-    background-color: #131B28;
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-weight: 700;
-    color: #94A3B8;
-    font-size: 12px;
+notebook > stack {
+    background-color: transparent;
 }
 
-.sp-table-row {
-    padding: 6px 10px;
-    border-bottom: 1px solid #222E40;
-    font-size: 12px;
-}
-
+/* FlowBox & Tables */
 .sp-flow,
 .sp-flow-child {
     background-color: transparent;
@@ -267,32 +333,32 @@ notebook > header tab:checked {
 }
 
 .sp-grid-table {
-    background-color: #131B28;
-    border: 1px solid #263244;
-    border-radius: 8px;
+    background-color: #111824;
+    border: 1px solid #243044;
+    border-radius: 10px;
     padding: 6px;
 }
 
 .sp-tbl-hdr-cell {
-    background-color: #0F1724;
+    background-color: #0B1019;
     color: #94A3B8;
     font-weight: 700;
     font-size: 11px;
-    padding: 7px 6px;
-    border-bottom: 1px solid #334155;
+    padding: 8px 8px;
+    border-bottom: 1px solid #243044;
 }
 
 .sp-tbl-cell {
     color: #E2E8F0;
     font-size: 12px;
-    padding: 6px 6px;
+    padding: 7px 8px;
 }
 
 .sp-tbl-cell-alt {
     background-color: rgba(255, 255, 255, 0.025);
     color: #E2E8F0;
     font-size: 12px;
-    padding: 6px 6px;
+    padding: 7px 8px;
 }
 
 .sp-tbl-pos {
@@ -302,5 +368,10 @@ notebook > header tab:checked {
 
 .sp-tbl-accent {
     color: #60A5FA;
+    font-weight: 700;
+}
+
+.sp-tbl-amber {
+    color: #FBBF24;
     font-weight: 700;
 }

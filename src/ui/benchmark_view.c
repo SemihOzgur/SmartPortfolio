@@ -72,7 +72,7 @@ static void render_bench_table(BenchmarkCtx *ctx) {
     }
 
     char meta[256];
-    snprintf(meta, sizeof(meta), "Derleyici: %s | Seed: %llu | Isinma: %d | Tekrar: %d | Toplam %zu olcum",
+    snprintf(meta, sizeof(meta), "%s | Seed: %llu | Isinma: %d | Tekrar: %d | %zu olcum",
              rep->compiler_info, (unsigned long long)rep->seed, rep->warmup_runs, rep->measure_runs, rep->count);
     gtk_label_set_text(GTK_LABEL(ctx->lbl_meta), meta);
 
@@ -113,7 +113,7 @@ static gboolean on_worker_done_idle(gpointer ud) {
         gtk_widget_set_sensitive(ctx->btn_pdf, TRUE);
         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(ctx->progress_bar), 1.0);
         gtk_label_set_text(GTK_LABEL(ctx->lbl_status),
-                           "Benchmark tamamlandi! Tum sonuclar dogrulandi ve grafikler guncellendi.");
+                           "Tamamlandi. Tum olcumler dogrulandi, CSV ve PDF disa aktarim hazir.");
         render_bench_table(ctx);
         gtk_widget_queue_draw(ctx->draw_chart);
         sp_app_state_notify_dashboard(ctx->state);
@@ -152,7 +152,7 @@ static void on_run_bench(GtkButton *b, gpointer ud) {
         }
     }
     if (wd->size_count == 0) {
-        gtk_label_set_text(GTK_LABEL(ctx->lbl_status), "Lutfen en az bir veri buyuklugu secin.");
+        gtk_label_set_text(GTK_LABEL(ctx->lbl_status), "En az bir veri boyutu secin.");
         free(wd);
         return;
     }
@@ -168,7 +168,7 @@ static void on_run_bench(GtkButton *b, gpointer ud) {
     wd->cfg.run_sorting   = gtk_check_button_get_active(GTK_CHECK_BUTTON(ctx->chk_mod_c));
 
     if (!wd->cfg.run_portfolio && !wd->cfg.run_subarray && !wd->cfg.run_sorting) {
-        gtk_label_set_text(GTK_LABEL(ctx->lbl_status), "Lutfen en az bir algoritma modulu secin.");
+        gtk_label_set_text(GTK_LABEL(ctx->lbl_status), "En az bir modul secin.");
         free(wd);
         return;
     }
@@ -176,7 +176,7 @@ static void on_run_bench(GtkButton *b, gpointer ud) {
     ctx->running = true;
     gtk_widget_set_sensitive(ctx->btn_run, FALSE);
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(ctx->progress_bar), 0.02);
-    gtk_label_set_text(GTK_LABEL(ctx->lbl_status), "Benchmark arka plan is parcaciginda baslatildi...");
+    gtk_label_set_text(GTK_LABEL(ctx->lbl_status), "Arka planda olcumler calisiyor...");
 
     GThread *th = g_thread_new("sp-benchmark", bench_worker_thread, wd);
     g_thread_unref(th);
@@ -190,7 +190,7 @@ static void on_export_csv_done(GObject *src, GAsyncResult *res, gpointer ud) {
     if (path) {
         SpStatus st = sp_export_benchmark_csv(&ctx->state->last_benchmark, path);
         char msg[256];
-        snprintf(msg, sizeof(msg), (st == SP_OK) ? "CSV raporu kaydedildi: %s" : "CSV kayit hatasi: %s", path);
+        snprintf(msg, sizeof(msg), (st == SP_OK) ? "CSV kaydedildi: %s" : "CSV kayit hatasi: %s", path);
         gtk_label_set_text(GTK_LABEL(ctx->lbl_status), msg);
         g_free(path);
     }
@@ -205,7 +205,7 @@ static void on_export_pdf_done(GObject *src, GAsyncResult *res, gpointer ud) {
     if (path) {
         SpStatus st = sp_export_benchmark_pdf(&ctx->state->last_benchmark, path);
         char msg[256];
-        snprintf(msg, sizeof(msg), (st == SP_OK) ? "Akademik PDF raporu olusturuldu: %s" : "PDF kayit hatasi: %s", path);
+        snprintf(msg, sizeof(msg), (st == SP_OK) ? "PDF raporu kaydedildi: %s" : "PDF kayit hatasi: %s", path);
         gtk_label_set_text(GTK_LABEL(ctx->lbl_status), msg);
         g_free(path);
     }
@@ -213,8 +213,7 @@ static void on_export_pdf_done(GObject *src, GAsyncResult *res, gpointer ud) {
 }
 
 static void on_click_csv(GtkButton *b, gpointer ud) {
-    (void)b;
-    BenchmarkCtx *ctx = (BenchmarkCtx *)ud;
+    (void)b; BenchmarkCtx *ctx = (BenchmarkCtx *)ud;
     if (!ctx->state->has_benchmark) return;
     GtkFileDialog *dlg = gtk_file_dialog_new();
     gtk_file_dialog_set_title(dlg, "Benchmark CSV Raporu Kaydet");
@@ -224,11 +223,10 @@ static void on_click_csv(GtkButton *b, gpointer ud) {
 }
 
 static void on_click_pdf(GtkButton *b, gpointer ud) {
-    (void)b;
-    BenchmarkCtx *ctx = (BenchmarkCtx *)ud;
+    (void)b; BenchmarkCtx *ctx = (BenchmarkCtx *)ud;
     if (!ctx->state->has_benchmark) return;
     GtkFileDialog *dlg = gtk_file_dialog_new();
-    gtk_file_dialog_set_title(dlg, "Akademik PDF Raporu Olustur");
+    gtk_file_dialog_set_title(dlg, "Akademik PDF Raporu Kaydet");
     gtk_file_dialog_set_initial_name(dlg, "SmartPortfolio_Akademik_Rapor.pdf");
     gtk_file_dialog_save(dlg, ctx->state->window, NULL, on_export_pdf_done, ctx);
     g_object_unref(dlg);
@@ -249,7 +247,7 @@ static void draw_bench_cb(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer
     BenchChartMetric met = (m_idx <= 4) ? (BenchChartMetric)m_idx : BENCH_CHART_TIME;
 
     static const char *kCatNames[] = { "Portfoy Optimizasyonu", "Maksimum Kazanc", "Siralama" };
-    static const char *kMetNames[] = { "Ortalama Sure (ms)", "Ek Bellek (KB)", "Toplam Getiri / Kazanc", "Optimalite Acigi (%)", "Islem Sayisi" };
+    static const char *kMetNames[] = { "Ortalama Sure (ms)", "Ek Bellek (KB)", "Toplam Getiri", "Optimalite Acigi (%)", "Islem Sayisi" };
     char title[160];
     snprintf(title, sizeof(title), "%s — %s", kCatNames[cat], kMetNames[met]);
     sp_chart_draw_benchmark_metric(cr, w, h,
@@ -264,85 +262,88 @@ GtkWidget *sp_benchmark_view_create(AppState *state) {
     GtkWidget *page = NULL;
     GtkWidget *scroll = sp_ui_page_scroll_new(&page);
 
-    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new("Modul D — Akademik Benchmark Laboratuvari", "sp-page-title"));
-    gtk_box_append(GTK_BOX(page), sp_ui_wrap_label_new(
-        "CLOCK_MONOTONIC ile gercek C17 olcumleri (1 isinma + >=5 tekrar, arayuz cizimi haric, ayri ek bellek takibi).",
-        "sp-page-subtitle"));
+    GtkWidget *hdr_actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    ctx->btn_csv = gtk_button_new_with_label("CSV");
+    ctx->btn_pdf = gtk_button_new_with_label("PDF Rapor");
+    gtk_widget_add_css_class(ctx->btn_csv, "sp-btn-secondary");
+    gtk_widget_add_css_class(ctx->btn_pdf, "sp-btn-success");
+    gtk_widget_set_sensitive(ctx->btn_csv, FALSE);
+    gtk_widget_set_sensitive(ctx->btn_pdf, FALSE);
+    g_signal_connect(ctx->btn_csv, "clicked", G_CALLBACK(on_click_csv), ctx);
+    g_signal_connect(ctx->btn_pdf, "clicked", G_CALLBACK(on_click_pdf), ctx);
+    gtk_box_append(GTK_BOX(hdr_actions), ctx->btn_csv);
+    gtk_box_append(GTK_BOX(hdr_actions), ctx->btn_pdf);
 
-    /* Responsive Config Card */
-    GtkWidget *cfg_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_box_append(GTK_BOX(page), sp_ui_page_header_new(
+        "Benchmark Laboratuvari",
+        "Gercek C17 sure, ek bellek ve optimalite olcumleri (CLOCK_MONOTONIC, 1 isinma + >=5 tekrar).",
+        NULL, hdr_actions));
+
+    /* Clean Config Card */
+    GtkWidget *cfg_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_add_css_class(cfg_card, "sp-card");
 
-    GtkWidget *row_sz = sp_ui_flow_new(1, 8, 8, FALSE);
-    sp_ui_flow_append(row_sz, gtk_label_new("Veri Boyutlari:"));
+    GtkWidget *sz_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_box_append(GTK_BOX(sz_box), sp_ui_wrap_label_new("VERI BOYUTLARI", "sp-field-label"));
+    GtkWidget *row_sz = sp_ui_flow_new(1, 7, 8, FALSE);
     static const char *kSizeLbls[7] = { "100", "500", "1.000", "5.000", "10.000", "25.000", "50.000" };
     for (int i = 0; i < 7; ++i) {
         ctx->chk_sizes[i] = gtk_check_button_new_with_label(kSizeLbls[i]);
         gtk_check_button_set_active(GTK_CHECK_BUTTON(ctx->chk_sizes[i]), (i <= 4 || i == 6));
         sp_ui_flow_append(row_sz, ctx->chk_sizes[i]);
     }
-    gtk_box_append(GTK_BOX(cfg_card), row_sz);
+    gtk_box_append(GTK_BOX(sz_box), row_sz);
+    gtk_box_append(GTK_BOX(cfg_card), sz_box);
 
-    GtkWidget *row_opt = sp_ui_flow_new(1, 5, 10, FALSE);
-    ctx->chk_mod_a = gtk_check_button_new_with_label("Modul A (Portfoy)");
-    ctx->chk_mod_b = gtk_check_button_new_with_label("Modul B (Maks Kazanc)");
-    ctx->chk_mod_c = gtk_check_button_new_with_label("Modul C (Siralama)");
+    GtkWidget *row_opt = sp_ui_flow_new(1, 6, 12, FALSE);
+    ctx->chk_mod_a = gtk_check_button_new_with_label("Portfoy (A)");
+    ctx->chk_mod_b = gtk_check_button_new_with_label("Maks Kazanc (B)");
+    ctx->chk_mod_c = gtk_check_button_new_with_label("Siralama (C)");
     gtk_check_button_set_active(GTK_CHECK_BUTTON(ctx->chk_mod_a), TRUE);
     gtk_check_button_set_active(GTK_CHECK_BUTTON(ctx->chk_mod_b), TRUE);
     gtk_check_button_set_active(GTK_CHECK_BUTTON(ctx->chk_mod_c), TRUE);
-    sp_ui_flow_append(row_opt, ctx->chk_mod_a);
-    sp_ui_flow_append(row_opt, ctx->chk_mod_b);
-    sp_ui_flow_append(row_opt, ctx->chk_mod_c);
+    sp_ui_flow_append(row_opt, sp_ui_field_new("MODUL A", ctx->chk_mod_a));
+    sp_ui_flow_append(row_opt, sp_ui_field_new("MODUL B", ctx->chk_mod_b));
+    sp_ui_flow_append(row_opt, sp_ui_field_new("MODUL C", ctx->chk_mod_c));
 
-    GtkWidget *rep_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(rep_box), gtk_label_new("Tekrar:"));
     ctx->spin_repeats = gtk_spin_button_new_with_range(5.0, 25.0, 1.0);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(ctx->spin_repeats), 5.0);
-    gtk_box_append(GTK_BOX(rep_box), ctx->spin_repeats);
-    sp_ui_flow_append(row_opt, rep_box);
+    sp_ui_flow_append(row_opt, sp_ui_field_new("TEKRAR", ctx->spin_repeats));
 
-    GtkWidget *seed_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(seed_box), gtk_label_new("Seed:"));
     ctx->spin_seed = gtk_spin_button_new_with_range(1.0, 999999.0, 1.0);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(ctx->spin_seed), (double)state->current_seed);
-    gtk_box_append(GTK_BOX(seed_box), ctx->spin_seed);
-    sp_ui_flow_append(row_opt, seed_box);
-    gtk_box_append(GTK_BOX(cfg_card), row_opt);
+    sp_ui_flow_append(row_opt, sp_ui_field_new("SEED", ctx->spin_seed));
 
-    GtkWidget *row_btns = sp_ui_flow_new(1, 3, 10, FALSE);
     ctx->btn_run = gtk_button_new_with_label("Benchmark Baslat");
-    ctx->btn_csv = gtk_button_new_with_label("CSV Disa Aktar");
-    ctx->btn_pdf = gtk_button_new_with_label("PDF Raporu Olustur");
     gtk_widget_add_css_class(ctx->btn_run, "sp-btn-primary");
-    gtk_widget_add_css_class(ctx->btn_csv, "sp-btn-secondary");
-    gtk_widget_add_css_class(ctx->btn_pdf, "sp-btn-success");
-    gtk_widget_set_sensitive(ctx->btn_csv, FALSE);
-    gtk_widget_set_sensitive(ctx->btn_pdf, FALSE);
     g_signal_connect(ctx->btn_run, "clicked", G_CALLBACK(on_run_bench), ctx);
-    g_signal_connect(ctx->btn_csv, "clicked", G_CALLBACK(on_click_csv), ctx);
-    g_signal_connect(ctx->btn_pdf, "clicked", G_CALLBACK(on_click_pdf), ctx);
-    sp_ui_flow_append(row_btns, ctx->btn_run);
-    sp_ui_flow_append(row_btns, ctx->btn_csv);
-    sp_ui_flow_append(row_btns, ctx->btn_pdf);
-    gtk_box_append(GTK_BOX(cfg_card), row_btns);
+    sp_ui_flow_append(row_opt, sp_ui_field_new("CALISTIR", ctx->btn_run));
+    gtk_box_append(GTK_BOX(cfg_card), row_opt);
 
     ctx->progress_bar = gtk_progress_bar_new();
     gtk_widget_set_hexpand(ctx->progress_bar, TRUE);
     gtk_box_append(GTK_BOX(cfg_card), ctx->progress_bar);
 
-    ctx->lbl_status = sp_ui_wrap_label_new("Hazir. Benchmark sonuclari gercek calistirmalardan uretilir.", "sp-muted");
+    ctx->lbl_status = sp_ui_wrap_label_new("Hazir. Olcumler arka planda calisir, arayuz cizimi sureye dahil edilmez.", "sp-muted");
     gtk_box_append(GTK_BOX(cfg_card), ctx->lbl_status);
     gtk_box_append(GTK_BOX(page), cfg_card);
 
-    /* Interactive Cairo Benchmark Chart */
-    GtkWidget *chart_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    /* 2 Focused Tabs: Charts vs Table */
+    GtkWidget *nb = gtk_notebook_new();
+    gtk_widget_set_hexpand(nb, TRUE);
+    gtk_box_append(GTK_BOX(page), nb);
+
+    /* TAB 1: Cairo Charts */
+    GtkWidget *tab1 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_margin_top(tab1, 10);
+    GtkWidget *chart_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_add_css_class(chart_card, "sp-card");
 
-    GtkWidget *cf = sp_ui_flow_new(1, 2, 10, FALSE);
+    GtkWidget *cf = sp_ui_flow_new(1, 2, 12, FALSE);
     const char *cats[] = { "Modul A: Portfoy", "Modul B: Maks Kazanc", "Modul C: Siralama", NULL };
     const char *mets[] = {
-        "Boyut / Calisma Suresi (ms)",
-        "Boyut / Ek Bellek (KB)",
+        "Veri Buyuklugu / Sure (ms)",
+        "Veri Buyuklugu / Ek Bellek (KB)",
         "Algoritma / Toplam Getiri",
         "Algoritma / Optimalite Acigi (%)",
         "Algoritma / Islem Sayisi",
@@ -352,32 +353,29 @@ GtkWidget *sp_benchmark_view_create(AppState *state) {
     ctx->combo_chart_metric = gtk_drop_down_new_from_strings(mets);
     g_signal_connect(ctx->combo_chart_cat, "notify::selected", G_CALLBACK(on_chart_filter_changed), ctx);
     g_signal_connect(ctx->combo_chart_metric, "notify::selected", G_CALLBACK(on_chart_filter_changed), ctx);
-
-    GtkWidget *c_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(c_box), gtk_label_new("Kategori:")); gtk_box_append(GTK_BOX(c_box), ctx->combo_chart_cat);
-    sp_ui_flow_append(cf, c_box);
-
-    GtkWidget *m_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_append(GTK_BOX(m_box), gtk_label_new("Metrik:")); gtk_box_append(GTK_BOX(m_box), ctx->combo_chart_metric);
-    sp_ui_flow_append(cf, m_box);
+    sp_ui_flow_append(cf, sp_ui_field_new("KATEGORI", ctx->combo_chart_cat));
+    sp_ui_flow_append(cf, sp_ui_field_new("GRAFIK METRIGI", ctx->combo_chart_metric));
     gtk_box_append(GTK_BOX(chart_card), cf);
 
     ctx->draw_chart = gtk_drawing_area_new();
     gtk_widget_set_hexpand(ctx->draw_chart, TRUE);
-    gtk_widget_set_size_request(ctx->draw_chart, 240, 300);
+    gtk_widget_set_size_request(ctx->draw_chart, 240, 320);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ctx->draw_chart), draw_bench_cb, ctx, NULL);
     gtk_box_append(GTK_BOX(chart_card), ctx->draw_chart);
-    gtk_box_append(GTK_BOX(page), chart_card);
+    gtk_box_append(GTK_BOX(tab1), chart_card);
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), tab1, gtk_label_new("Performans Grafikleri"));
 
-    /* Responsive Results Table Card */
+    /* TAB 2: Measurements Table */
+    GtkWidget *tab2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_margin_top(tab2, 10);
     GtkWidget *tbl_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(tbl_card, "sp-card");
-    gtk_box_append(GTK_BOX(tbl_card), sp_ui_wrap_label_new("Gercek Benchmark Olcum Tablosu", "sp-section-title"));
-    ctx->lbl_meta = sp_ui_wrap_label_new("Benchmark calistirildiginda tum sonuclar burada listelenir.", "sp-muted");
+    ctx->lbl_meta = sp_ui_wrap_label_new("Benchmark calistirildiginda sonuclar burada listelenir.", "sp-muted");
     gtk_box_append(GTK_BOX(tbl_card), ctx->lbl_meta);
     ctx->grid_table = sp_ui_table_new();
     gtk_box_append(GTK_BOX(tbl_card), ctx->grid_table);
-    gtk_box_append(GTK_BOX(page), tbl_card);
+    gtk_box_append(GTK_BOX(tab2), tbl_card);
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), tab2, gtk_label_new("Detayli Olcum Tablosu"));
 
     return scroll;
 }

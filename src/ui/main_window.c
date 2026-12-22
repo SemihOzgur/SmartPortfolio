@@ -6,13 +6,13 @@ static const char *kPageIds[7] = {
 };
 
 static const char *kNavLabels[7] = {
-    "1. Dashboard",
-    "2. Portfoy Optimizasyonu",
-    "3. Maksimum Kazanc",
-    "4. Siralama Algoritmalari",
-    "5. Benchmark Laboratuvari",
-    "6. Veri Yonetimi",
-    "7. Algoritma Rehberi"
+    "Genel Bakis",
+    "Portfoy Optimizasyonu",
+    "Maksimum Kazanc",
+    "Siralama Algoritmalari",
+    "Benchmark Laboratuvari",
+    "Veri Yonetimi",
+    "Algoritma Rehberi"
 };
 
 static void on_nav_selected(GtkListBox *box, GtkListBoxRow *row, gpointer ud) {
@@ -27,8 +27,8 @@ static void on_nav_selected(GtkListBox *box, GtkListBoxRow *row, gpointer ud) {
 
 GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
     GtkWidget *win = gtk_application_window_new(app);
-    gtk_window_set_title(GTK_WINDOW(win), "SmartPortfolio — Finansal Algoritma Laboratuvari (C17 + GTK4)");
-    gtk_window_set_default_size(GTK_WINDOW(win), 1180, 760);
+    gtk_window_set_title(GTK_WINDOW(win), "SmartPortfolio — Algorithm Laboratory");
+    gtk_window_set_default_size(GTK_WINDOW(win), 1160, 760);
     gtk_window_set_resizable(GTK_WINDOW(win), TRUE);
     state->window = GTK_WINDOW(win);
 
@@ -37,8 +37,8 @@ GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
     gtk_window_set_child(GTK_WINDOW(win), root);
 
     /* Left Navigation Sidebar */
-    GtkWidget *sidebar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
-    gtk_widget_set_size_request(sidebar, 198, -1);
+    GtkWidget *sidebar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_size_request(sidebar, 206, -1);
     gtk_widget_add_css_class(sidebar, "sp-sidebar");
 
     GtkWidget *brand = gtk_label_new("SMARTPORTFOLIO");
@@ -46,10 +46,15 @@ GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
     gtk_widget_add_css_class(brand, "sp-brand-title");
     gtk_box_append(GTK_BOX(sidebar), brand);
 
-    GtkWidget *bsub = gtk_label_new("C17 Algorithm Lab");
+    GtkWidget *bsub = gtk_label_new("C17 Algorithm Laboratory");
     gtk_label_set_xalign(GTK_LABEL(bsub), 0.0f);
     gtk_widget_add_css_class(bsub, "sp-brand-subtitle");
     gtk_box_append(GTK_BOX(sidebar), bsub);
+
+    GtkWidget *sec = gtk_label_new("MODULLER");
+    gtk_label_set_xalign(GTK_LABEL(sec), 0.0f);
+    gtk_widget_add_css_class(sec, "sp-nav-section");
+    gtk_box_append(GTK_BOX(sidebar), sec);
 
     GtkWidget *nav = gtk_list_box_new();
     gtk_widget_add_css_class(nav, "sp-nav-list");
@@ -69,18 +74,18 @@ GtkWidget *sp_main_window_create(GtkApplication *app, AppState *state) {
     gtk_widget_set_vexpand(spacer, TRUE);
     gtk_box_append(GTK_BOX(sidebar), spacer);
 
-    GtkWidget *foot = gtk_label_new("GTK4 + Cairo | Pure C17\nAkademik Deney Platformu");
+    GtkWidget *foot = gtk_label_new("Pure C17 | GTK4 + Cairo\nAkademik Deney Platformu");
     gtk_label_set_xalign(GTK_LABEL(foot), 0.0f);
     gtk_widget_add_css_class(foot, "sp-muted");
     gtk_box_append(GTK_BOX(sidebar), foot);
 
     gtk_box_append(GTK_BOX(root), sidebar);
 
-    /* Right Main Content Stack (non-homogeneous width so each page fits cleanly) */
+    /* Right Main Content Stack */
     GtkWidget *stack = gtk_stack_new();
     gtk_stack_set_hhomogeneous(GTK_STACK(stack), FALSE);
     gtk_stack_set_transition_type(GTK_STACK(stack), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
-    gtk_stack_set_transition_duration(GTK_STACK(stack), 140);
+    gtk_stack_set_transition_duration(GTK_STACK(stack), 120);
     gtk_widget_set_hexpand(stack, TRUE);
     gtk_widget_set_vexpand(stack, TRUE);
     state->stack = GTK_STACK(stack);

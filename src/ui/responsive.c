@@ -3,7 +3,6 @@
 
 GtkWidget *sp_ui_page_scroll_new(GtkWidget **out_page_box) {
     GtkWidget *scroll = gtk_scrolled_window_new();
-    /* Strictly disable horizontal scrollbar; allow vertical scrolling only. */
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
                                    GTK_POLICY_NEVER,
                                    GTK_POLICY_AUTOMATIC);
@@ -11,7 +10,7 @@ GtkWidget *sp_ui_page_scroll_new(GtkWidget **out_page_box) {
     gtk_widget_set_hexpand(scroll, TRUE);
     gtk_widget_set_vexpand(scroll, TRUE);
 
-    GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+    GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
     gtk_widget_add_css_class(page, "sp-page");
     gtk_widget_set_hexpand(page, TRUE);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), page);
@@ -20,6 +19,77 @@ GtkWidget *sp_ui_page_scroll_new(GtkWidget **out_page_box) {
         *out_page_box = page;
     }
     return scroll;
+}
+
+GtkWidget *sp_ui_page_header_new(const char *title,
+                                 const char *subtitle,
+                                 GtkWidget **out_subtitle_lbl,
+                                 GtkWidget *right_widget) {
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_widget_set_hexpand(row, TRUE);
+
+    GtkWidget *left = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+    gtk_widget_set_hexpand(left, TRUE);
+    gtk_box_append(GTK_BOX(left), sp_ui_wrap_label_new(title, "sp-page-title"));
+
+    GtkWidget *sub = sp_ui_wrap_label_new(subtitle ? subtitle : "", "sp-page-subtitle");
+    gtk_box_append(GTK_BOX(left), sub);
+    if (out_subtitle_lbl) {
+        *out_subtitle_lbl = sub;
+    }
+    gtk_box_append(GTK_BOX(row), left);
+
+    if (right_widget) {
+        gtk_widget_set_valign(right_widget, GTK_ALIGN_CENTER);
+        gtk_box_append(GTK_BOX(row), right_widget);
+    }
+    return row;
+}
+
+GtkWidget *sp_ui_field_new(const char *label_text, GtkWidget *input_widget) {
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+    GtkWidget *lbl = gtk_label_new(label_text ? label_text : "");
+    gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+    gtk_widget_add_css_class(lbl, "sp-field-label");
+    gtk_box_append(GTK_BOX(box), lbl);
+    gtk_box_append(GTK_BOX(box), input_widget);
+    return box;
+}
+
+GtkWidget *sp_ui_kpi_card_new(const char *title,
+                              const char *initial_value,
+                              const char *val_css,
+                              GtkWidget **out_val_lbl,
+                              GtkWidget **out_hint_lbl) {
+    GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+    gtk_widget_add_css_class(card, "sp-kpi-card");
+    gtk_widget_set_hexpand(card, TRUE);
+
+    GtkWidget *l1 = gtk_label_new(title ? title : "");
+    gtk_label_set_xalign(GTK_LABEL(l1), 0.0f);
+    gtk_label_set_ellipsize(GTK_LABEL(l1), PANGO_ELLIPSIZE_END);
+    gtk_widget_add_css_class(l1, "sp-kpi-label");
+    gtk_box_append(GTK_BOX(card), l1);
+
+    GtkWidget *l2 = gtk_label_new(initial_value ? initial_value : "-");
+    gtk_label_set_xalign(GTK_LABEL(l2), 0.0f);
+    gtk_label_set_ellipsize(GTK_LABEL(l2), PANGO_ELLIPSIZE_END);
+    gtk_widget_add_css_class(l2, val_css ? val_css : "sp-kpi-value");
+    gtk_box_append(GTK_BOX(card), l2);
+    if (out_val_lbl) {
+        *out_val_lbl = l2;
+    }
+
+    if (out_hint_lbl) {
+        GtkWidget *l3 = gtk_label_new("");
+        gtk_label_set_xalign(GTK_LABEL(l3), 0.0f);
+        gtk_label_set_ellipsize(GTK_LABEL(l3), PANGO_ELLIPSIZE_END);
+        gtk_widget_add_css_class(l3, "sp-kpi-hint");
+        gtk_box_append(GTK_BOX(card), l3);
+        *out_hint_lbl = l3;
+    }
+
+    return card;
 }
 
 GtkWidget *sp_ui_flow_new(guint min_cols, guint max_cols, guint spacing, gboolean homogeneous) {

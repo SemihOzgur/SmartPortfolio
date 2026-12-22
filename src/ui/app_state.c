@@ -1,4 +1,7 @@
 #include "ui/app_state.h"
+#include "algorithms/divide_conquer.h"
+#include "algorithms/greedy_01.h"
+#include "algorithms/kadane.h"
 #include "data/csv_reader.h"
 #include "data/generator.h"
 #include "ui/views.h"
@@ -15,24 +18,31 @@ void sp_app_state_init(AppState *state) {
     state->current_risk_limit = 75.0;
     state->current_seed = 2026ULL;
 
-    /* Load default synthetic dataset (100 assets + 60 days prices) so every screen works immediately */
     AssetGenConfig acfg = sp_default_asset_gen_config(100, state->current_seed);
     if (sp_generate_assets(&acfg, &state->assets) == SP_OK) {
         snprintf(state->asset_source_label, sizeof(state->asset_source_label),
-                 "Sentetik Veri (100 varlik, seed=2026)");
+                 "Sentetik (100 varlik, seed=2026)");
+        /* Run real initial portfolio comparison (~0.2ms) so Dashboard opens with live data */
+        if (sp_portfolio_compare_all(&state->assets, state->current_budget,
+                                     state->current_risk_limit, 10.0, false,
+                                     &state->last_portfolio_cmp) == SP_OK) {
+            state->has_portfolio_cmp = true;
+        }
     }
 
     PriceGenConfig pcfg = sp_default_price_gen_config(60, state->current_seed);
     if (sp_generate_price_series(&pcfg, &state->prices) == SP_OK) {
         snprintf(state->price_source_label, sizeof(state->price_source_label),
-                 "Sentetik Fiyat Serisi (THYAO, 60 gun)");
+                 "Sentetik (THYAO, 60 gun)");
+        if (sp_kadane_price_series(&state->prices, NULL, &state->last_kadane, NULL) == SP_OK &&
+            sp_divide_conquer_price_series(&state->prices, NULL, &state->last_dc, NULL) == SP_OK) {
+            state->has_subarray_cmp = true;
+        }
     }
 }
 
 void sp_app_state_free(AppState *state) {
-    if (!state) {
-        return;
-    }
+    if (!state) return;
     sp_asset_list_free(&state->assets);
     sp_price_series_free(&state->prices);
     sp_portfolio_comparison_free(&state->last_portfolio_cmp);
@@ -54,9 +64,7 @@ void sp_app_state_notify_dashboard(AppState *state) {
 }
 
 void sp_app_state_navigate(AppState *state, const char *page_name) {
-    if (!state || !state->stack || !page_name) {
-        return;
-    }
+    if (!state || !state->stack || !page_name) return;
     gtk_stack_set_visible_child_name(state->stack, page_name);
     if (state->nav_list) {
         static const char *kPages[] = {
