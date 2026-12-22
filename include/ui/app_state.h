@@ -47,6 +47,12 @@ typedef struct {
     void *benchmark_ctx;
     void *data_ctx;
     void *guide_ctx;
+
+    /* Optional notebook references for deterministic UI presentation / capture */
+    GtkWidget *portfolio_notebook;
+    GtkWidget *profit_notebook;
+    GtkWidget *sorting_notebook;
+    GtkWidget *benchmark_notebook;
 } AppState;
 
 void sp_app_state_init(AppState *state);

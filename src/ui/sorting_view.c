@@ -376,6 +376,7 @@ GtkWidget *sp_sorting_view_create(AppState *state) {
 
     /* 2 Focused Tabs */
     GtkWidget *nb = gtk_notebook_new();
+    state->sorting_notebook = nb;
     gtk_widget_set_hexpand(nb, TRUE);
     gtk_box_append(GTK_BOX(page), nb);
 

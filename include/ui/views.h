@@ -17,6 +17,7 @@ GtkWidget *sp_sorting_view_create(AppState *state);
 void       sp_sorting_view_refresh(AppState *state);
 
 GtkWidget *sp_benchmark_view_create(AppState *state);
+void       sp_benchmark_view_refresh(AppState *state);
 
 GtkWidget *sp_data_view_create(AppState *state);
 void       sp_data_view_refresh(AppState *state);

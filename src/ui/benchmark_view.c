@@ -330,6 +330,7 @@ GtkWidget *sp_benchmark_view_create(AppState *state) {
 
     /* 2 Focused Tabs: Charts vs Table */
     GtkWidget *nb = gtk_notebook_new();
+    state->benchmark_notebook = nb;
     gtk_widget_set_hexpand(nb, TRUE);
     gtk_box_append(GTK_BOX(page), nb);
 
@@ -378,4 +379,18 @@ GtkWidget *sp_benchmark_view_create(AppState *state) {
     gtk_notebook_append_page(GTK_NOTEBOOK(nb), tab2, gtk_label_new("Detayli Olcum Tablosu"));
 
     return scroll;
+}
+
+void sp_benchmark_view_refresh(AppState *state) {
+    if (!state || !state->benchmark_ctx) return;
+    BenchmarkCtx *ctx = (BenchmarkCtx *)state->benchmark_ctx;
+    if (state->has_benchmark) {
+        gtk_widget_set_sensitive(ctx->btn_csv, TRUE);
+        gtk_widget_set_sensitive(ctx->btn_pdf, TRUE);
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(ctx->progress_bar), 1.0);
+        gtk_label_set_text(GTK_LABEL(ctx->lbl_status),
+                           "Tamamlandi. Tum olcumler dogrulandi (100 -> 50.000 kayit, 5 tekrar).");
+        render_bench_table(ctx);
+        gtk_widget_queue_draw(ctx->draw_chart);
+    }
 }

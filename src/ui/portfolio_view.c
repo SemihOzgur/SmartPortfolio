@@ -367,6 +367,7 @@ GtkWidget *sp_portfolio_view_create(AppState *state) {
 
     /* 3 Focused Tabs */
     ctx->notebook = gtk_notebook_new();
+    state->portfolio_notebook = ctx->notebook;
     gtk_widget_set_hexpand(ctx->notebook, TRUE);
     gtk_box_append(GTK_BOX(page), ctx->notebook);
 
